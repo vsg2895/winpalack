@@ -8,4 +8,4 @@
  * analytics stays denied until the visitor answers again.
  */
 export const CONSENT_STORAGE_KEY = 'cookie-consent'
-export const CONSENT_VERSION = 1
+export const CONSENT_VERSION = 2

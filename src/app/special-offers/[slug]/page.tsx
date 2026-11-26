@@ -12,6 +12,7 @@ import { SITE_URL } from '@/lib/config'
 import { offerClaimHref } from '@/lib/affiliate'
 import AffiliateNote from '@/components/AffiliateNote'
 import { fitDescription, fitTitle, withoutBrandSuffix } from '@/lib/seo/meta'
+import OfferVisitTracker from '@/components/OfferVisitTracker'
 
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? ''
 
@@ -222,6 +223,10 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
 
   return (
     <>
+      {/* Records this visit, but only if the visitor accepted in the
+          cookie banner. Renders nothing and never blocks the page. */}
+      <OfferVisitTracker specialOfferId={offer.id} />
+
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(graph) }} />
 
       <main className="py-12 px-4 sm:px-6 lg:px-8">

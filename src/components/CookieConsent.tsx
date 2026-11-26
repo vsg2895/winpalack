@@ -69,6 +69,41 @@ function recordConsent(choice: Choice): void {
 }
 
 /** Reopen the consent banner — used by the footer "Cookie settings" link. */
+/**
+ * The visitor's current answer, or null if they have not given one.
+ *
+ * Exported so that anything consent-gated reads the SAME record the banner
+ * writes, rather than parsing localStorage itself and drifting from it the
+ * first time CONSENT_VERSION is bumped.
+ *
+ * GPC is treated as a standing "necessary only": the Privacy Policy says the
+ * signal is honoured as an opt-out, so a browser sending it never counts as
+ * having accepted, even before the banner is answered.
+ */
+export function consentChoice(): Choice | null {
+  try {
+    if (gpcOptOut()) {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (!raw) return 'necessary'
+      const parsed = JSON.parse(raw) as { choice?: Choice; v?: number }
+      return parsed?.v === CONSENT_VERSION ? (parsed.choice ?? 'necessary') : 'necessary'
+    }
+
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { choice?: Choice; v?: number }
+    return parsed?.v === CONSENT_VERSION ? (parsed.choice ?? null) : null
+  } catch {
+    // Storage blocked: treat as "no consent given", never as acceptance.
+    return null
+  }
+}
+
+/** Run `cb` whenever the recorded choice changes. Returns an unsubscribe. */
+export function onConsentChange(cb: () => void): () => void {
+  return subscribe(cb)
+}
+
 export function openCookieSettings(): void {
   forced = true
   listeners.forEach((notify) => notify())
@@ -128,8 +163,11 @@ export default function CookieConsent() {
               "Accept All" (Consent Mode — see ConsentModeScript). If GA ever loads
               with storage granted before a choice again, this text must change too. */}
           <p id="cookie-consent-desc" className="mt-1 text-sm leading-relaxed text-zinc-600">
-            We use essential cookies. With your consent, Google Analytics also sets cookies to measure how the
-            site is used. We set no advertising cookies. Read our{' '}
+            No advertising cookies: one essential cookie remembers this choice. If you accept, we also record
+            the network address your device connects from when you open a bonus page, and look up which country
+            you are visiting from — we use it to understand where our visitors are and to spot fraud. Operators
+            you visit through our links set their own cookies.
+ Read our{' '}
             <Link href="/cookie-policy" className="font-semibold text-emerald-600 underline hover:text-emerald-700">
               Cookie Policy
             </Link>
