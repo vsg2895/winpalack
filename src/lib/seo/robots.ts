@@ -7,8 +7,23 @@
  * AI crawlers shut out. Two `*` groups are merged by Google, but a parser that
  * stops at the first one never saw `/go/`, `/api/` or the token paths
  * disallowed (SEO audit O6). That block now lives HERE, merged into one `*`
- * group, and Cloudflare's copy is switched off. `Content-Signal` is not a
- * directive `MetadataRoute.Robots` can emit, hence a route handler.
+ * group. `Content-Signal` is not a directive `MetadataRoute.Robots` can emit,
+ * hence a route handler.
+ *
+ * CLOUDFLARE'S OWN COPY HAS TO BE SWITCHED OFF, AND ON 2026-12-04 IT WAS NOT.
+ * This file being correct is only half the fix: the duplicate block is injected
+ * at the EDGE, after the origin has answered, so nothing in this app can stop
+ * it. Live right now, `https://winpalack.com/robots.txt` serves Cloudflare's
+ * managed block first and this file's output second — two `User-agent: *`
+ * groups again, which is the exact defect O6 was raised about. The switch is
+ * Cloudflare → AI Crawl Control / Bots → **Managed robots.txt: Off**.
+ *
+ * Check after touching this file OR the Cloudflare setting — both must hold:
+ *
+ *   curl -s https://winpalack.com/robots.txt | grep -c '^User-agent: \*$'        # 1
+ *   curl -s https://winpalack.com/robots.txt | grep -c 'BEGIN Cloudflare Managed'  # 0
+ *
+ * On 2026-12-04 they returned 2 and 1.
  *
  * The notice, the signal and the crawler list are Cloudflare's managed content
  * as it was served on 2026-11-05, unchanged. Editing the list is a policy
