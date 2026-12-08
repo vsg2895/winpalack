@@ -162,7 +162,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={COPY.newsletter.placeholder}
-            aria-label={COPY.newsletter.placeholder}
+            aria-label={COPY.newsletter.emailLabel}
             // The band's field has NO border: a white pill lifted by a soft
             // shadow, with the emerald ring appearing only on focus.
             className={

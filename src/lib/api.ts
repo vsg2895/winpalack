@@ -358,9 +358,36 @@ export const unsubscribe = async (token: string): Promise<boolean> => {
 // Server-side only; never cached. Keyless like unsubscribe — the opaque token is
 // the credential, so it works from any site. Marks the subscriber verified; the
 // backend is idempotent (unknown/already-verified tokens still resolve ok).
+//
+// THIS SITE SERVES THE WHOLE NETWORK. Every verify email in the network now
+// links here, whichever brand sent it, so the page cannot assume the subscriber
+// signed up on winpalack — it reads `site_name` out of the response and names
+// that brand instead. See OperatorSetting::verifyUrl() on the API side.
+
+/**
+ * Which of the three outcomes to render.
+ *
+ * There is no 'expired': these tokens carry no lifetime and nothing prunes
+ * them, so the API cannot tell an expired link from one that never existed.
+ * 'invalid' covers both, and the copy says so.
+ */
+export type VerifyStatus = 'verified' | 'already_verified' | 'invalid'
+
 export interface VerifyResult {
   /** Whether the request reached the API at all. */
   ok: boolean
+  /** What the API made of the token. 'invalid' when the request itself failed. */
+  status: VerifyStatus
+  /**
+   * The brand this subscriber actually signed up to, e.g. 'Betpulsehq'.
+   *
+   * Null for a token that resolves to nobody — and for a transport failure, so
+   * the page never names a site on the strength of a request that did not
+   * arrive.
+   */
+  siteName: string | null
+  /** That brand's slug, for links back to it. Null on the same terms. */
+  siteSlug: string | null
   /**
    * Whether a bonus email is genuinely on its way to this subscriber.
    *
@@ -372,6 +399,22 @@ export interface VerifyResult {
   bonusEmailExpected: boolean
 }
 
+const VERIFY_STATUSES: readonly VerifyStatus[] = ['verified', 'already_verified', 'invalid']
+
+const FAILED: VerifyResult = {
+  ok: false,
+  status: 'invalid',
+  siteName: null,
+  siteSlug: null,
+  bonusEmailExpected: false,
+}
+
+/** Trimmed, or null — an empty string must not be rendered as a brand name. */
+const asName = (value: unknown): string | null => {
+  const name = typeof value === 'string' ? value.trim() : ''
+  return name === '' ? null : name
+}
+
 export const verifyEmail = async (token: string): Promise<VerifyResult> => {
   const base = API.replace(/\/public\/?$/, '')
   const res = await fetch(`${base}/verify/${encodeURIComponent(token)}`, {
@@ -380,12 +423,32 @@ export const verifyEmail = async (token: string): Promise<VerifyResult> => {
     cache: 'no-store',
   })
 
-  if (!res.ok) return { ok: false, bonusEmailExpected: false }
+  if (!res.ok) return FAILED
 
-  // A body that will not parse must not promise a bonus.
-  const data = (await res.json().catch(() => ({}))) as { bonus_email_expected?: unknown }
+  // A body that will not parse must not promise a bonus, or name a site.
+  const data = (await res.json().catch(() => ({}))) as {
+    status?: unknown
+    site_name?: unknown
+    site_slug?: unknown
+    bonus_email_expected?: unknown
+  }
 
-  return { ok: true, bonusEmailExpected: data.bonus_email_expected === true }
+  // An older API, deployed before this field existed, answers no status at all.
+  // Fall back to what it does say rather than showing the invalid state to a
+  // subscriber whose address was in fact just confirmed.
+  const status: VerifyStatus = VERIFY_STATUSES.includes(data.status as VerifyStatus)
+    ? (data.status as VerifyStatus)
+    : data.bonus_email_expected === true
+      ? 'verified'
+      : 'already_verified'
+
+  return {
+    ok: true,
+    status,
+    siteName: asName(data.site_name),
+    siteSlug: asName(data.site_slug),
+    bonusEmailExpected: data.bonus_email_expected === true,
+  }
 }
 
 /**

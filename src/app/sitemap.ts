@@ -22,8 +22,9 @@ function safeDate(value: string | null | undefined): Date {
  * static pages; the sitemap itself never answers 500.
  *
  * NO generateSitemaps: one file holds 50,000 URLs, and this site publishes a few
- * hundred. News is the only type that grows, and the rolling window
- * (news:scrape prunes the oldest day) keeps it bounded far below that.
+ * hundred. News is the only type that grows, and the optional rolling window
+ * (news:scrape prunes anything past NEWS_PRUNE_OLDER_THAN_DAYS) keeps it
+ * bounded far below that.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Started before the first await below rather than after the rest, so these
