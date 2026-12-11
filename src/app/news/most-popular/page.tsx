@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation'
 import { getPopularNews, getSiteFeatures } from '@/lib/api'
 import { buildBreadcrumbSchema, buildItemListSchema, buildWebPageSchema, breadcrumbIdFor, jsonLdScript, SHARE_IMAGES } from '@/lib/seo'
 import { resolveImageUrl } from '@/lib/images'
-import { relativeTime } from '@/lib/relativeTime'
 import { COPY } from '@/constants/copy'
 import { SITE_URL } from '@/lib/config'
 import Pagination from '@/components/Pagination'
@@ -95,11 +94,6 @@ function Card({ post }: { post: Article }) {
         <h2 className="font-display text-base font-bold leading-snug text-slate-900 transition-colors group-hover:text-emerald-700">
           {post.title}
         </h2>
-        {post.published_at && (
-          <p className="mt-3 text-xs text-slate-400">
-            <time dateTime={post.published_at}>{relativeTime(post.published_at)}</time>
-          </p>
-        )}
       </Link>
     </li>
   )

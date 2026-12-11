@@ -306,11 +306,6 @@ export default async function NewsPostPage({ params }: Props) {
                           <h3 className="font-semibold leading-snug text-slate-800 transition-colors group-hover:text-emerald-700">
                             {post.title}
                           </h3>
-                          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
-                            {post.published_at && (
-                              <time dateTime={post.published_at}>{relativeTime(post.published_at)}</time>
-                            )}
-                          </p>
                         </div>
                         {thumb && (
                           <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">

@@ -20,7 +20,6 @@ import type { CasinoWithAttachment } from '@shared/types/casino'
 import type { Article } from '@shared/types/article'
 import type { BonusSection } from '@/lib/api'
 import { SITE_URL } from '@/lib/config'
-import { relativeTime } from '@/lib/relativeTime'
 
 /**
  * Grid placement for the FAQ cards. The grid is 2-up on tablets and 3-up on
@@ -594,14 +593,6 @@ export default async function HomeView(query: HomeQuery) {
                         <div className="flex flex-1 flex-col p-4">
                           <h3 className="font-display text-base font-bold leading-snug text-slate-900">{post.title}</h3>
                           {post.excerpt && <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">{post.excerpt}</p>}
-                          {/* "11 days ago", matching every other place a news
-                              card appears. This strip was the one surface still
-                              printing an absolute date. */}
-                          {post.published_at && (
-                            <p className="mt-auto pt-3 text-xs text-slate-400">
-                              <time dateTime={post.published_at}>{relativeTime(post.published_at)}</time>
-                            </p>
-                          )}
                         </div>
                       </Link>
                     </li>

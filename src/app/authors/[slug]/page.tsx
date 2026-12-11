@@ -46,14 +46,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-function formatDate(value: string | null): string | null {
-  if (!value) return null
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime())
-    ? null
-    : parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-
 export default async function AuthorPage({ params }: Props) {
   const { slug } = await params
   const data = await getAuthor(slug)
@@ -165,16 +157,16 @@ export default async function AuthorPage({ params }: Props) {
               <h2 id="author-articles" className="font-display text-2xl font-semibold text-slate-900">Articles</h2>
               <ul className="mt-4 divide-y divide-slate-200">
                 {articles.map((article) => {
-                  const date = formatDate(article.published_at)
                   return (
                     <li key={`${article.type}:${article.slug}`} className="py-4">
                       <Link href={`/${article.type === 'news' ? 'news' : 'guides'}/${article.slug}`} className="font-semibold text-slate-900 hover:text-emerald-700">
                         {article.title}
                       </Link>
                       {article.excerpt && <p className="mt-1 text-sm text-slate-600">{article.excerpt}</p>}
+                      {/* The credit, not the date: this is a list of cards
+                          like any other. The date is on the article. */}
                       <p className="mt-1 text-xs text-slate-400">
                         {article.credit === 'author' ? 'Written' : 'Reviewed'}
-                        {date && article.published_at && <> · <time dateTime={article.published_at}>{date}</time></>}
                       </p>
                     </li>
                   )

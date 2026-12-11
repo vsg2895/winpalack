@@ -12,7 +12,6 @@ import { SITE_URL } from '@/lib/config'
 // home page's news strip. This file carried its own copy with a different
 // ladder, so the same post could read "2 months ago" here and "5 Sept 2026"
 // two clicks away.
-import { relativeTime } from '@/lib/relativeTime'
 import type { Article } from '@shared/types/article'
 import { canonicalPath } from '@/lib/seo/canonical'
 
@@ -45,20 +44,22 @@ export const revalidate = 3600
 type Props = { searchParams: Promise<{ category?: string; page?: string }> }
 
 
+/*
+ * The read time, and no DATE.
+ *
+ * A card's date only tells a reader how old the page looks, and the oldest
+ * item in a row reads as the worst one. The story itself still carries its
+ * date, next to its author, and `datePublished` still goes out in the
+ * article's structured data — that is what a date is actually for here.
+ */
 function Meta({ post }: { post: Article }) {
-  if (!post.published_at && !post.read_minutes) return null
+  // Rendered only when it was calculated. An article with no body yet gets no
+  // claim about how long it takes to read.
+  if (!post.read_minutes) return null
 
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-      {post.published_at && (
-        <time dateTime={post.published_at}>{relativeTime(post.published_at)}</time>
-      )}
-      {/* Rendered only when it was calculated. An article with no body yet gets
-          no claim about how long it takes to read. */}
-      {post.published_at && post.read_minutes ? <span aria-hidden>·</span> : null}
-      {post.read_minutes ? (
-        <span>{COPY.news.readTime(post.read_minutes)}</span>
-      ) : null}
+      <span>{COPY.news.readTime(post.read_minutes)}</span>
     </p>
   )
 }
@@ -279,11 +280,6 @@ export default async function NewsPage({ searchParams }: Props) {
                             <h3 className="font-semibold leading-snug text-slate-800 transition-colors group-hover:text-emerald-700">
                               {post.title}
                             </h3>
-                            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
-                              {post.published_at && (
-                                <time dateTime={post.published_at}>{relativeTime(post.published_at)}</time>
-                              )}
-                            </p>
                           </div>
                           {hero && (
                             <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">

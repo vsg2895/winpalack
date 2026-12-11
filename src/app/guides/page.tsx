@@ -141,19 +141,14 @@ export default async function GuidesPage({ searchParams }: Props) {
                       {/* Footer, pinned to the bottom so cards in a row line up
                           however short their standfirst is. The rule separates
                           it from the copy; "Read guide" is an affordance, not a
-                          second link — the whole card is already one. */}
-                      <div className="mt-auto flex items-center justify-between gap-4 border-t border-slate-200/70 pt-5 text-sm">
-                        {article.published_at ? (
-                          <time dateTime={article.published_at} className="text-slate-400">
-                            {new Date(article.published_at).toLocaleDateString('en-GB', {
-                              day: 'numeric',
-                              month: 'long',
-                              year: 'numeric',
-                            })}
-                          </time>
-                        ) : (
-                          <span />
-                        )}
+                          second link — the whole card is already one.
+
+                          No DATE here. A guide is not news: "18 September 2026"
+                          only tells a reader how old the advice looks, and the
+                          oldest card in a row reads as the worst one even when
+                          nothing in it has changed. The date is still on the
+                          guide itself, next to its author, where it belongs. */}
+                      <div className="mt-auto flex items-center justify-end border-t border-slate-200/70 pt-5 text-sm">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700" aria-hidden>
                           {COPY.guides.cardCta}
                           <span className="transition-transform group-hover:translate-x-0.5">&rarr;</span>
