@@ -26,6 +26,7 @@ import { NEWSLETTER_ANCHOR, SITE_URL, SUBSCRIBE_ENABLED } from '@/lib/config'
 import { COPY } from '@/constants/copy'
 import { resolveImageUrl } from '@/lib/images'
 import { LEGAL_PAGES } from '@/constants/legalPages'
+import { FOOTER_NAV_LINK } from '@/constants/footerNav'
 import type { SocialLink } from '@shared/types/socialLink'
 import './globals.css'
 
@@ -494,8 +495,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   had no shared edge to line up against. A single left edge is
                   what makes a vertical list scannable. */}
               <div className="sm:shrink-0">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">Explore</p>
-                <ul className="flex flex-col lg:gap-3">
+                {/* mb-1, not mb-3: each row below now carries its own vertical
+                    padding, so the old margin stacked on top of it. */}
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">Explore</p>
+                {/* NO gap. Every row is `min-h-11`, so the row height IS the
+                    rhythm — see constants/footerNav.ts. `lg:gap-3` on top of
+                    44px rows is what made this column 56px per item on desktop
+                    while the two disclosure groups sat 36px apart. */}
+                <ul className="flex flex-col">
                   {footerLinks.map(({ href, label, external }) =>
                     /* Special Offers is a CHILD of Bonus, so the Bonus group takes
                        the slot it held. Unlike the header's floating dropdown this one
@@ -525,12 +532,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                           <a
                             href={href}
                             {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                            className="inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-slate-600 transition-colors hover:text-emerald-700 lg:text-base"
+                            className={FOOTER_NAV_LINK}
                           >
                             {label}
                           </a>
                         ) : (
-                          <Link href={href} className="inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-slate-600 transition-colors hover:text-emerald-700 lg:text-base">{label}</Link>
+                          <Link href={href} className={FOOTER_NAV_LINK}>{label}</Link>
                         )}
                       </li>
                     ),

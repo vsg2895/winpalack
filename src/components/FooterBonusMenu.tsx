@@ -4,6 +4,12 @@ import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import MenuItemIcon from '@/components/MenuItemIcon'
+import {
+  FOOTER_NAV_LINK,
+  FOOTER_NAV_LINK_OPEN,
+  FOOTER_NAV_SUBLINK,
+  FOOTER_NAV_SUBLINK_ALL,
+} from '@/constants/footerNav'
 
 export interface FooterBonusMenuItem {
   slug: string
@@ -79,9 +85,11 @@ export default function FooterBonusMenu({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 py-3 -my-3 text-sm font-semibold transition-colors lg:text-base ${
-          open ? 'text-emerald-700' : 'text-slate-600 hover:text-emerald-700'
-        }`}
+        /* The SAME row as a plain footer link — see constants/footerNav.ts.
+           It used to be `py-3 -my-3`, which collapsed its layout box to the
+           text line and made this group sit closer to its neighbour than any
+           other pair in the column. */
+        className={open ? FOOTER_NAV_LINK_OPEN : FOOTER_NAV_LINK}
       >
         {label}
         <svg
@@ -110,25 +118,22 @@ export default function FooterBonusMenu({
         <ul
           id={panelId}
           role="list"
-          className="mt-2 flex flex-col gap-1.5 border-l-2 border-emerald-100 pl-3"
+          /* No gap and no top margin: every row carries its own 44px height, so
+             the children keep the column's one rhythm. The border and indent
+             are what say "these belong to the group". */
+          className="flex flex-col border-l-2 border-emerald-100 pl-3"
         >
           <li>
             {/* The parent's own page stays reachable — a disclosure that
                 swallows its parent link loses the "all of them" page. */}
-            <Link
-              href={href}
-              className="inline-block -mx-1 px-1 py-3 -my-3 text-sm font-bold text-slate-800 transition-colors hover:text-emerald-700"
-            >
+            <Link href={href} className={FOOTER_NAV_SUBLINK_ALL}>
               {allLabel}
             </Link>
           </li>
 
           {items.map((item) => (
             <li key={item.slug}>
-              <Link
-                href={`${itemBasePath}/${item.slug}`}
-                className="inline-flex items-center gap-2 py-3 -my-3 text-sm font-semibold text-slate-500 transition-colors hover:text-emerald-700 lg:text-base"
-              >
+              <Link href={`${itemBasePath}/${item.slug}`} className={FOOTER_NAV_SUBLINK}>
                 {/* The category's icon, as on the category chips; the smaller
                     footer dot when there is none. */}
                 <MenuItemIcon icon={item.icon} dotClassName="h-1 w-1 opacity-50" />
