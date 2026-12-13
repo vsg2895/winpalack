@@ -2,7 +2,6 @@ import Link from 'next/link'
 import { resolveImageUrl } from '@/lib/images'
 import { COPY } from '@/constants/copy'
 import MobileCollapse from '@/components/MobileCollapse'
-import { CLAIMABLE_BONUS_CATEGORY } from '@/components/SpecialOfferCard'
 import type { BonusSection } from '@/lib/api'
 
 /**
@@ -17,8 +16,14 @@ import type { BonusSection } from '@/lib/api'
  * Hiding it here rather than in the admin is deliberate: the admin's "Shown"
  * switch would remove the heading from the menu and the sections as well, and
  * the heading is still wanted there.
+ *
+ * A SLUG, never an id: ids differ between environments and a hardcoded one
+ * would pick the wrong type — or none — the moment this ships. It used to be
+ * imported from SpecialOfferCard, which owned it to decide the Claim button;
+ * every bonus type carries a Claim now, so this row is the only thing that
+ * still cares which type is the catch-all.
  */
-const CATCH_ALL_SLUG = CLAIMABLE_BONUS_CATEGORY
+const CATCH_ALL_SLUG = 'special-offers'
 
 /**
  * The bonus types, as a row of buttons at the top of the home page.

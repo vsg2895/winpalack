@@ -5,23 +5,6 @@ import { resolveImageUrl } from '@/lib/images'
 import type { SpecialOffer } from '@shared/types/specialOffer'
 import { offerClaimHref } from '@/lib/affiliate'
 
-/**
- * The bonus type whose offers carry a "Claim" call to action.
- *
- * A SLUG, never an id: ids differ between environments and a hardcoded one
- * would pick the wrong type — or none — the moment this ships. The slug is
- * generated once and never regenerated on the server, so it survives an editor
- * renaming the category.
- *
- * WHY A TYPE AND NOT THE LINK. Claim used to appear on any offer that happened
- * to carry an affiliate URL, which made the card's primary action a property of
- * the data rather than an editorial decision: filing a bonus under "Free Spins"
- * or "Cashback" still produced a Claim button, because those offers have links
- * too. Claim now means one thing — this is a Special Offer — and whether the
- * offer has a link of its own no longer decides it.
- */
-export const CLAIMABLE_BONUS_CATEGORY = 'special-offers'
-
 // Idev Affiliation design: light glass offer card with emerald accents.
 //
 // `compact` is the home-page strip: four across on desktop, so the type and
@@ -33,9 +16,12 @@ export default function SpecialOfferCard({ offer, compact = false }: { offer: Sp
   // fallback order as CasinoCard — the "Image" (logo), and only then the wide
   // banner — so one casino cannot wear two different faces on one page.
   const casinoLogo = resolveImageUrl(offer.casino?.image_path ?? offer.casino?.banner_image)
-  // Claim is a property of the bonus TYPE, not of whether a link happens to be
-  // filled in. See CLAIMABLE_BONUS_CATEGORY.
-  const claimable = offer.bonus_category_slug === CLAIMABLE_BONUS_CATEGORY
+  // EVERY bonus type carries a Claim. It used to be the Special Offers type
+  // alone, which meant a Free Spins or Cashback bonus with a perfectly good
+  // link rendered no way to take it. Where the button GOES is decided below:
+  // the offer's own link when it has one, else the offer's page, where the
+  // terms and the operator are.
+  const claimable = true
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 shadow-[0_8px_30px_-12px_rgba(79,70,229,0.25)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-12px_rgba(79,70,229,0.35)]">
@@ -92,20 +78,16 @@ export default function SpecialOfferCard({ offer, compact = false }: { offer: Sp
         {offer.bonuses && <p className={`inline-block rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 ${compact ? 'text-xs' : 'text-sm'}`}>{offer.bonuses}</p>}
         <span className="text-xs text-amber-400" aria-label={`${offer.rating} out of 5`}>{'★'.repeat(offer.rating)}<span className="text-slate-200">{'★'.repeat(5 - offer.rating)}</span></span>
         {/*
-          * Claim belongs to the Special Offers bonus type and to nothing else.
+          * Claim is on EVERY bonus type now. Where it goes depends on the offer:
           *
           * Three states, and the middle one is the reason the rule is written
           * this way rather than as `offer.affiliate_url &&`:
           *
           *   Special Offers + link  →  Details (secondary) · Claim → the casino
-          *   Special Offers, NO link →  Claim alone, leading to the offer's own
+          *   no link    →  Claim alone, leading to the offer's own
           *                              page, where the terms and the operator
           *                              are. One button rather than two to the
           *                              same place.
-          *   any other bonus type   →  Details alone, in the primary treatment,
-          *                              because it is then the only thing to do
-          *                              and a pale outline button on its own
-          *                              reads as a disabled CTA.
           */}
         <div className="mt-auto flex gap-2 pt-2">
           {!(claimable && !offer.affiliate_url) && (
