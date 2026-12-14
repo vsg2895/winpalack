@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { unsubscribe } from '@/lib/api'
+import { unsubscribe, unsubscribeContext } from '@/lib/api'
 
 // One-click unsubscribe landing. Performs the removal server-side on load
 // (idempotent) and is never indexed.
@@ -54,6 +54,18 @@ export default async function UnsubscribePage({ params, searchParams }: Props) {
   const submitted = done !== undefined
   const ok = done === '1'
 
+  /*
+   * What this token actually stops. The bonus stream's opt-out is per casino,
+   * so the copy below has to name the brand rather than promise to stop
+   * everything — see lib/api.ts.
+   */
+  const ctx = await unsubscribeContext(token)
+  const subject = ctx.casino ? `${ctx.casino} offers` : 'these emails'
+  const confirmNote = ctx.casino ? ` Your other emails from ${SITE_NAME} will keep coming.` : ''
+  const afterNote = ctx.casino
+    ? `Your other emails from ${SITE_NAME} are not affected.`
+    : 'Changed your mind? You can subscribe again any time from our homepage.'
+
   return (
     <main className="flex min-h-[70vh] items-center justify-center px-4 py-16">
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
@@ -72,8 +84,8 @@ export default async function UnsubscribePage({ params, searchParams }: Props) {
           {!submitted ? (
             <>
               <p className="text-sm leading-relaxed text-zinc-600">
-                Click the button below to stop receiving these emails from{' '}
-                <span className="font-semibold text-zinc-900">{SITE_NAME}</span>.
+                Click the button below to stop receiving {subject} from{' '}
+                <span className="font-semibold text-zinc-900">{SITE_NAME}</span>.{confirmNote}
               </p>
 
               <form action={confirmUnsubscribe}>
@@ -89,9 +101,8 @@ export default async function UnsubscribePage({ params, searchParams }: Props) {
             </>
           ) : ok ? (
             <p className="text-sm leading-relaxed text-zinc-600">
-              You will no longer receive these emails from{' '}
-              <span className="font-semibold text-zinc-900">{SITE_NAME}</span>. Changed your mind?
-              You can subscribe again any time from our homepage.
+              You will no longer receive {subject} from{' '}
+              <span className="font-semibold text-zinc-900">{SITE_NAME}</span>. {afterNote}
             </p>
           ) : (
             <p className="text-sm leading-relaxed text-zinc-600">

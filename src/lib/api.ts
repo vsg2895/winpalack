@@ -354,6 +354,42 @@ export const unsubscribe = async (token: string): Promise<boolean> => {
   return res.ok
 }
 
+/**
+ * What that unsubscribe token would actually stop — read-only, records nothing.
+ *
+ * The bonus stream's opt-out is per CASINO: it stops one brand's offers and
+ * leaves the newsletter running. This page cannot tell from the token alone,
+ * and a page promising "stop receiving these emails" when the button does
+ * something narrower is how a reader presses it, keeps hearing from us, and
+ * reports the next message as spam instead of pressing it again.
+ *
+ * Answers the same generic shape for an unknown token, so it reveals nothing,
+ * and never throws — the page must still render if the API is unreachable.
+ */
+export const unsubscribeContext = async (
+  token: string,
+): Promise<{ scope: 'all' | 'casino'; casino: string | null }> => {
+  const generic = { scope: 'all' as const, casino: null }
+
+  try {
+    const base = API.replace(/\/public\/?$/, '')
+    const res = await fetch(`${base}/unsubscribe/${encodeURIComponent(token)}/context`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+
+    if (!res.ok) return generic
+
+    const json = (await res.json()) as { scope?: string; casino?: string | null }
+
+    return json.scope === 'casino' && json.casino
+      ? { scope: 'casino', casino: json.casino }
+      : generic
+  } catch {
+    return generic
+  }
+}
+
 // ── Newsletter double opt-in verify (token-based) ─────────────────────────────
 // Server-side only; never cached. Keyless like unsubscribe — the opaque token is
 // the credential, so it works from any site. Marks the subscriber verified; the
