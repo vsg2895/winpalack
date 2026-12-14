@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import AccountMenu from './AccountMenu'
+import { onForumSessionChange } from '@/lib/forumSessionClient'
 
 /** What /api/forum/me returns for a signed-in member. */
 interface HeaderMember {
@@ -9,6 +10,16 @@ interface HeaderMember {
   verified: boolean
   role: string
 }
+
+/**
+ * The floor between visibility re-checks in the header control below.
+ *
+ * Without it, every alt-tab would cost a round trip for a control that changes
+ * a handful of times in a whole session. A minute is short enough that a member
+ * who signed out in another tab finds this one correct when they come back, and
+ * long enough that ordinary tab-switching costs nothing.
+ */
+const RECHECK_AFTER_MS = 60_000
 
 /**
  * The account control in the header.
@@ -25,29 +36,85 @@ interface HeaderMember {
  *
  * Renders nothing when the community forum is off for this site: accounts exist
  * for the forum, and a control leading nowhere is worse than no control.
+ *
+ * ── It re-asks, and it has to ───────────────────────────────────────────────
+ *
+ * This island lives in the ROOT LAYOUT, so a soft navigation does not remount
+ * it and `router.refresh()` does not touch it — refresh re-runs the SERVER
+ * render, and this control's state does not come from there. Asking once on
+ * mount therefore meant a member who had just signed in kept seeing "Sign in"
+ * until they reloaded the page by hand. Two things make it ask again:
+ *
+ *  - every auth flow fires `notifyForumSessionChanged()` once its request has
+ *    resolved (so the cookie is already written), and
+ *  - the tab becoming visible again, at most once a minute, which catches a
+ *    sign-out in another tab and a session that expired while the tab sat in
+ *    the background.
+ *
+ * A re-ask never resets to `undefined`. The previous answer stays on screen
+ * until the new one lands, so a navigation cannot make the header blink or
+ * shift.
  */
 export default function HeaderAccount({ enabled }: { enabled: boolean }) {
   // undefined = still asking; null = guest.
   const [member, setMember] = useState<HeaderMember | null | undefined>(undefined)
 
+  /*
+   * The newest ask wins.
+   *
+   * A sign-in fires a re-ask while the first one may still be in flight, and
+   * the two can resolve in either order — on a slow connection the ORIGINAL
+   * "you are a guest" would land last and put the header straight back to
+   * "Sign in". A ticket per ask, and only the current ticket may write.
+   */
+  const latestAsk = useRef(0)
+  const askedAt = useRef(0)
+
+  const ask = useCallback(async () => {
+    if (!enabled) return
+
+    const ticket = ++latestAsk.current
+    askedAt.current = Date.now()
+
+    try {
+      const res = await fetch('/api/forum/me', { credentials: 'same-origin', cache: 'no-store' })
+      const json = res.ok
+        ? ((await res.json()) as { data: HeaderMember | null })
+        : { data: null }
+
+      if (ticket === latestAsk.current) setMember(json.data ?? null)
+    } catch {
+      // Any failure resolves to the guest menu, as the server version did.
+      if (ticket === latestAsk.current) setMember(null)
+    }
+  }, [enabled])
+
   useEffect(() => {
     if (!enabled) return
 
-    let cancelled = false
+    void ask()
 
-    fetch('/api/forum/me', { credentials: 'same-origin', cache: 'no-store' })
-      .then((res) => (res.ok ? (res.json() as Promise<{ data: HeaderMember | null }>) : { data: null }))
-      .then((json) => {
-        if (!cancelled) setMember(json.data ?? null)
-      })
-      .catch(() => {
-        if (!cancelled) setMember(null)
-      })
+    // Signing in, signing out and the Google button all announce themselves —
+    // see lib/forumSessionClient.
+    return onForumSessionChange(() => {
+      void ask()
+    })
+  }, [enabled, ask])
 
-    return () => {
-      cancelled = true
+  useEffect(() => {
+    if (!enabled) return
+
+    function onVisibility() {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - askedAt.current < RECHECK_AFTER_MS) return
+
+      void ask()
     }
-  }, [enabled])
+
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [enabled, ask])
 
   if (!enabled) return null
 

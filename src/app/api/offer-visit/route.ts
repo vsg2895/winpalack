@@ -32,8 +32,15 @@ const SITE = process.env.NEXT_PUBLIC_SITE_SLUG
 const API = process.env.API_URL
 const KEY = process.env.API_SITE_KEY
 
-/** Context headers, forwarded for the audit trail rather than for the address. */
-const FORWARD_HEADERS = ['cf-ipcountry', 'user-agent', 'accept-language', 'referer']
+/**
+ * Context headers, forwarded for the audit trail rather than for the address.
+ *
+ * `cf-ipcountry` is NOT in this list, and that is the same lesson as the
+ * address above: Cloudflare re-states every CF-* header for whoever called it
+ * on the outbound hop, so a forwarded country arrives at Laravel describing
+ * this server. It is sent as `X-Visitor-Country` instead — see below.
+ */
+const FORWARD_HEADERS = ['user-agent', 'accept-language', 'referer']
 
 /**
  * The visitor's address as THIS request carried it.
@@ -85,6 +92,13 @@ export async function POST(req: NextRequest) {
 
   const ip = visitorIp(req)
   if (ip) headers['X-Visitor-IP'] = ip
+
+  // Cloudflare's own country verdict about THIS request, stated under a name
+  // no proxy in the path claims. Free and instant, and the only geography the
+  // admin has until the lookup job runs — or at all, when no paid provider is
+  // configured. Laravel prefers it over CF-IPCountry; see VisitorIpResolver.
+  const country = req.headers.get('cf-ipcountry')?.trim()
+  if (country) headers['X-Visitor-Country'] = country
 
   try {
     const res = await fetch(`${API}/sites/${SITE}/special-offer-visits`, {

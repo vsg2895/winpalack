@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { API_URL } from '@/lib/config'
 import { FORUM_COOKIE, forumCookieOptions } from '@/lib/forumSession'
+import { visitorHeaders } from '@/lib/visitorHeaders'
 
 /**
  * Sign in, and put the token somewhere script cannot read it.
@@ -33,7 +34,14 @@ export async function POST(req: NextRequest) {
 
   const res = await fetch(`${API}/sites/${SITE}/forum/members/login`, {
     method: 'POST',
-    headers: { 'X-Site-Key': KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+    // WHO is signing in, not which server asked. Sign-in is rate limited per
+    // address upstream, and without this every visitor on the site shares one
+    // bucket — six sign-ins a minute for the whole domain. See lib/visitorHeaders.
+    headers: visitorHeaders(req, {
+      'X-Site-Key': KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    }),
     body: JSON.stringify({ email, password }),
   })
 

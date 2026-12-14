@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { API_URL } from '@/lib/config'
 import { FORUM_COOKIE } from '@/lib/forumSession'
+import { visitorHeaders } from '@/lib/visitorHeaders'
 
 /**
  * Proxies an edit of the member's own post.
@@ -40,12 +41,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   const res = await fetch(`${API}/sites/${SITE}/forum/posts/${id}`, {
     method: 'PATCH',
-    headers: {
+    // Same reason as the posting route: an edit goes through the posting
+    // limiter, whose per-address window would otherwise be one bucket shared
+    // by every member on the site. See lib/visitorHeaders.
+    headers: visitorHeaders(req, {
       'X-Site-Key': KEY,
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
       'Content-Type': 'application/json',
-    },
+    }),
     // The honeypot is forwarded verbatim, empty included — the server decides
     // what looks automated, and stripping it would disable the trap.
     body: JSON.stringify({ body: body.body ?? '', website: body.website ?? '' }),

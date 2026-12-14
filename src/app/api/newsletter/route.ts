@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { API_URL } from '@/lib/config'
+import { visitorHeaders } from '@/lib/visitorHeaders'
 
 // Wraps the upstream newsletter subscribe endpoint so API_SITE_KEY stays
 // server-side only. Called by the client NewsletterForm component.
@@ -33,11 +34,11 @@ export async function POST(req: NextRequest) {
 
   const res = await fetch(`${API}/sites/${SITE}/newsletter`, {
     method: 'POST',
-    headers: {
+    headers: visitorHeaders(req, {
       'X-Site-Key': KEY,
       'Content-Type': 'application/json',
       Accept: 'application/json',
-    },
+    }),
     body: JSON.stringify({ email, ...(fullName ? { full_name: fullName } : {}), ...(website ? { website } : {}) }),
   })
 

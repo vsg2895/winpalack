@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { API_URL } from '@/lib/config'
 import { FORUM_COOKIE } from '@/lib/forumSession'
+import { visitorHeaders } from '@/lib/visitorHeaders'
 
 /**
  * Proxies a forum reply to the API.
@@ -57,12 +58,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
 
   const res = await fetch(`${API}/sites/${SITE}/forum/articles/${encodeURIComponent(slug)}/posts`, {
     method: 'POST',
-    headers: {
+    // The visitor's own address rides along: the posting limiter upstream has
+    // a per-ACCOUNT window and a wider per-ADDRESS one, and without this the
+    // second counts every member on the site into one bucket. See
+    // lib/visitorHeaders.
+    headers: visitorHeaders(req, {
       'X-Site-Key': KEY,
       'Content-Type': 'application/json',
       Accept: 'application/json',
       ...(auth ? { Authorization: auth } : {}),
-    },
+    }),
     body: JSON.stringify({ body, parent_id: parentId, website }),
   })
 

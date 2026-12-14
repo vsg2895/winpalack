@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { API_URL } from '@/lib/config'
+import { visitorHeaders } from '@/lib/visitorHeaders'
 
 /**
  * Register.
@@ -44,7 +45,11 @@ export async function POST(req: NextRequest) {
 
   const res = await fetch(`${API}/sites/${SITE}/forum/members/register`, {
     method: 'POST',
-    headers: { 'X-Site-Key': KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: visitorHeaders(req, {
+      'X-Site-Key': KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    }),
     body: JSON.stringify(payload),
   })
 

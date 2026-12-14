@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import GoogleSignInButton from '@/components/forum/GoogleSignInButton'
+import { notifyForumSessionChanged } from '@/lib/forumSessionClient'
 
 /**
  * Sign in / create account.
@@ -51,6 +52,22 @@ export default function AccountForm({ next, initialMode = 'signin' }: { next?: s
           setError(json.message ?? 'Could not sign in.')
           return
         }
+
+        /*
+         * TWO different things have to be told, and `router.refresh()` only
+         * does one of them.
+         *
+         * The refresh re-runs the SERVER render, which is what decides between
+         * the reply form and the sign-in prompt on an article page — that part
+         * has always worked. The header's account control is a client island in
+         * the root layout, so a soft navigation never remounts it and a refresh
+         * never reaches it: it kept showing "Sign in" until the member reloaded
+         * the page by hand. The notification below is what tells it to re-ask.
+         *
+         * Fired AFTER the fetch resolved, so the session cookie this response
+         * set is already in the jar when the header asks who is signed in.
+         */
+        notifyForumSessionChanged()
 
         // A full refresh, not a client-side state flip: the article page decides
         // between the reply form and the sign-in prompt on the SERVER, from the

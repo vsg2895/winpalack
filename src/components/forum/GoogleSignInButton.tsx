@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { notifyForumSessionChanged } from '@/lib/forumSessionClient'
 
 /**
  * "Continue with Google" — Google Identity Services, rendered by Google itself.
@@ -83,6 +84,13 @@ export default function GoogleSignInButton({ next }: { next?: string }) {
           setError(json.message ?? 'Could not sign in with Google.')
           return
         }
+
+        // The header's account control is a client island in the root layout:
+        // a soft navigation does not remount it and a refresh does not reach
+        // it, so it has to be told. Fired after the fetch resolved, so the
+        // cookie this response set is already in the jar. See the same note in
+        // AccountForm and lib/forumSessionClient.
+        notifyForumSessionChanged()
 
         // A full refresh, not a client-side state flip: every page decides
         // between signed-in and signed-out on the SERVER, from the cookie.
