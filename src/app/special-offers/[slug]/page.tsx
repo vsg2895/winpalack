@@ -241,26 +241,6 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
             <Link href="/" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Home</Link> / <Link href="/special-offers" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Special Offers</Link> / <span className="text-zinc-600">{offer.title}</span>
           </nav>
 
-          {/* The artwork alone — NO shared backdrop here, deliberately.
-              The backdrop exists to make a GRID of bonus cards read as one set;
-              this page shows a single bonus at full width, where there is no set
-              to belong to and the gold ground would only compete with the
-              artwork it sits behind. `object-contain` stays: nothing is cropped
-              off the edges of a banner meant to be read whole. */}
-          {banner && (
-            <div className="relative mb-6 aspect-[16/6] overflow-hidden rounded-2xl">
-              <Image
-                src={banner}
-                alt={offer.title}
-                fill
-                sizes={PAGE_WIDE_IMAGE_SIZES}
-                preload
-                fetchPriority="high"
-                className="object-contain object-center"
-              />
-            </div>
-          )}
-
           <header className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-zinc-900 lg:text-4xl">{offer.title}</h1>
@@ -303,6 +283,26 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
           </div>
           <AffiliateNote className="mt-3 lg:text-right" />
           </header>
+
+          {/* The artwork alone — NO shared backdrop here, deliberately.
+              The backdrop exists to make a GRID of bonus cards read as one set;
+              this page shows a single bonus at full width, where there is no set
+              to belong to and the gold ground would only compete with the
+              artwork it sits behind. `object-contain` stays: nothing is cropped
+              off the edges of a banner meant to be read whole. */}
+          {banner && (
+            <div className="relative mt-6 aspect-[16/6] overflow-hidden rounded-2xl">
+              <Image
+                src={banner}
+                alt={offer.title}
+                fill
+                sizes={PAGE_WIDE_IMAGE_SIZES}
+                preload
+                fetchPriority="high"
+                className="object-contain object-center"
+              />
+            </div>
+          )}
 
           <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
           {/* The rail: terms and the operator link. First in source so the
