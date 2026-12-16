@@ -154,11 +154,11 @@ export default function CookieConsent() {
       aria-modal="false"
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-desc"
-      className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-4"
+      className="fixed inset-x-0 bottom-0 z-50 p-2 sm:p-3"
     >
-      <div className="mx-auto max-w-2xl rounded-2xl border border-emerald-100 bg-white p-4 shadow-2xl sm:flex sm:items-center sm:gap-5">
+      <div className="mx-auto max-w-xl rounded-2xl border border-emerald-100 bg-white p-3 shadow-2xl sm:flex sm:items-center sm:gap-4">
         <div className="min-w-0">
-          <p id="cookie-consent-title" className="text-sm font-bold text-zinc-900">We value your privacy</p>
+          <p id="cookie-consent-title" className="text-[13px] font-bold text-zinc-900">We value your privacy</p>
           {/* SHORT BY DEFAULT — and nothing is withheld by it.
               The whole disclosure is still in the HTML, one tap away in the
               <details> below: what is recorded when a bonus page is opened,
@@ -166,23 +166,28 @@ export default function CookieConsent() {
               used to run as four or five lines of prose inside the banner,
               which on a phone covered a third of the screen and was scrolled
               past rather than read — a notice nobody finishes is not consent.
+              SMALL ON EVERY SCREEN as well as short: max-w-xl, p-3 and a 36px
+              button row, so on a phone it is one band along the bottom edge
+              rather than a third of the page. 36px and the 32px summary are
+              the floor — comfortably over the 24px WCAG 2.5.8 minimum, but
+              under the 44px these used to be. Do not shrink them further.
               THIS site is the one that actually loads Google Analytics, and
               only after "Accept All" (Consent Mode — see ConsentModeScript),
               so the short line names analytics where its siblings say only
               "no advertising cookies". If GA ever loads with storage granted
               before a choice again, this text must change too. */}
-          <p id="cookie-consent-desc" className="mt-1 text-sm leading-snug text-zinc-600">
+          <p id="cookie-consent-desc" className="mt-0.5 text-xs leading-snug text-zinc-600">
             One essential cookie remembers your choice. Analytics cookies only if you accept them. No
             advertising cookies.{' '}
             <Link href="/cookie-policy" className="font-semibold text-emerald-600 underline hover:text-emerald-700">
               Cookie Policy
             </Link>
           </p>
-          <details className="text-sm text-zinc-600">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+          <details className="text-xs text-zinc-600">
+            <summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold">
               What we collect
             </summary>
-            <p className="pb-1 leading-relaxed">
+            <p className="pb-0.5 leading-relaxed">
               When you open a bonus page we record the network address your device connects from and look
               up which country it is in — we do this for every visit, to understand where our visitors are
               and to detect fraud, and you can object or ask us to delete it. Accepting also loads Google
@@ -191,18 +196,18 @@ export default function CookieConsent() {
             </p>
           </details>
         </div>
-        <div className="mt-4 flex shrink-0 gap-2 sm:mt-0">
+        <div className="mt-2.5 flex shrink-0 gap-2 sm:mt-0">
           <button
             type="button"
             onClick={() => recordConsent('necessary')}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-100"
+            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100"
           >
             Reject Non-Essential
           </button>
           <button
             type="button"
             onClick={() => recordConsent('all')}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="inline-flex min-h-9 items-center justify-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
           >
             Accept All
           </button>

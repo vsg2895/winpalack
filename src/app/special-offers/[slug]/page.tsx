@@ -241,17 +241,34 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
             <Link href="/" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Home</Link> / <Link href="/special-offers" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Special Offers</Link> / <span className="text-zinc-600">{offer.title}</span>
           </nav>
 
-          <header className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-zinc-900 lg:text-4xl">{offer.title}</h1>
-            <p className="mt-1 text-amber-500" aria-label={`${offer.rating} out of 5`}>{'★'.repeat(offer.rating)}{'☆'.repeat(5 - offer.rating)}</p>
-          </div>
+          {/* The artwork alone — NO shared backdrop here, deliberately.
+              The backdrop exists to make a GRID of bonus cards read as one set;
+              this page shows a single bonus at full width, where there is no set
+              to belong to and the gold ground would only compete with the
+              artwork it sits behind. `object-contain` stays: nothing is cropped
+              off the edges of a banner meant to be read whole. */}
+          {banner && (
+            <div className="relative mb-6 aspect-[16/6] overflow-hidden rounded-2xl">
+              <Image
+                src={banner}
+                alt={offer.title}
+                fill
+                sizes={PAGE_WIDE_IMAGE_SIZES}
+                preload
+                fetchPriority="high"
+                className="object-contain object-center"
+              />
+            </div>
+          )}
 
-          {/* Bonus line and the claim button share the header's right edge on
-              desktop — the two things a visitor came for, above the fold. */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center lg:justify-end">
-          {offer.bonuses && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-lg font-semibold text-emerald-800">{offer.bonuses}</p>}
-
+          {/* CLAIM FIRST, straight under the artwork, then the title and the
+              rating, then the amount — the same order on a phone and on a
+              desktop (reordered 2026-12-16). The header used to be a row from
+              lg with the title on the left and the amount and button on the
+              right, which left the button four blocks below the artwork on a
+              phone. `items-stretch` below sm keeps the full-width button a
+              phone wants; from sm each child takes its own width. */}
+          <header className="flex flex-col items-stretch gap-5 sm:items-start">
           {/* An EXPIRED offer keeps its page — the URL stays valid and the terms
               stay readable — but it must never be presented as claimable. The
               CTA is replaced with a plain statement rather than removed
@@ -280,29 +297,14 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
               </a>
             )
           )}
-          </div>
-          <AffiliateNote className="mt-3 lg:text-right" />
-          </header>
 
-          {/* The artwork alone — NO shared backdrop here, deliberately.
-              The backdrop exists to make a GRID of bonus cards read as one set;
-              this page shows a single bonus at full width, where there is no set
-              to belong to and the gold ground would only compete with the
-              artwork it sits behind. `object-contain` stays: nothing is cropped
-              off the edges of a banner meant to be read whole. */}
-          {banner && (
-            <div className="relative mt-6 aspect-[16/6] overflow-hidden rounded-2xl">
-              <Image
-                src={banner}
-                alt={offer.title}
-                fill
-                sizes={PAGE_WIDE_IMAGE_SIZES}
-                preload
-                fetchPriority="high"
-                className="object-contain object-center"
-              />
-            </div>
-          )}
+          <div>
+            <h1 className="text-3xl font-bold text-zinc-900 lg:text-4xl">{offer.title}</h1>
+            <p className="mt-1 text-amber-500" aria-label={`${offer.rating} out of 5`}>{'★'.repeat(offer.rating)}{'☆'.repeat(5 - offer.rating)}</p>
+          </div>
+
+          {offer.bonuses && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-lg font-semibold text-emerald-800">{offer.bonuses}</p>}
+          </header>
 
           <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_26rem]">
           {/* The rail: terms and the operator link. First in source so the
@@ -332,6 +334,13 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
             <div className="prose prose-zinc min-w-0 max-w-none lg:order-1 lg:prose-lg" dangerouslySetInnerHTML={{ __html: offer.description }} />
           )}
           </div>
+
+          {/* The affiliate disclosure CLOSES the page (moved here 2026-12-16).
+              It used to sit inside the header, under the Claim button, where it
+              was a third flex child of a row and broke across two ragged lines.
+              Same sentence, same link, still server-rendered into the indexed
+              HTML — only the position moved. */}
+          <AffiliateNote className="mt-12" />
         </div>
       </main>
     </>
