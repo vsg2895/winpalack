@@ -159,11 +159,11 @@ export default async function VerifyPage({ params }: Props) {
           )}
 
           <Link
-            href={confirmed ? '/special-offers' : '/'}
+            href={confirmed ? '/casinos' : '/'}
             className={`mt-6 inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 motion-reduce:transition-none ${FOCUS}`}
             style={{ backgroundColor: ACCENT }}
           >
-            {confirmed ? `See ${OPERATOR} offers` : `Go to ${OPERATOR}`}
+            {confirmed ? `See ${OPERATOR} casinos` : `Go to ${OPERATOR}`}
           </Link>
 
           {confirmed && (
