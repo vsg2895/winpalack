@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import GoogleSignInButton from '@/components/forum/GoogleSignInButton'
 import { notifyForumSessionChanged } from '@/lib/forumSessionClient'
+import { collectDeviceReport } from '@/lib/deviceReport'
 
 /**
  * Sign in / create account.
@@ -90,6 +91,10 @@ export default function AccountForm({ next, initialMode = 'signin' }: { next?: s
           // explicit here means the payload always says what was meant.
           marketing_consent: form.get('marketing_consent') === '1',
           website: form.get('website') ?? '',
+          // What this browser is, recorded beside the country the API already
+          // resolves. Never blocks the submit: the collector returns undefined
+          // on anything it cannot read, and `undefined` drops out of JSON.
+          device: collectDeviceReport(),
         }),
       })
 

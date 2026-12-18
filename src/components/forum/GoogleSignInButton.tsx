@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { notifyForumSessionChanged } from '@/lib/forumSessionClient'
+import { collectDeviceReport } from '@/lib/deviceReport'
 
 /**
  * "Continue with Google" — Google Identity Services, rendered by Google itself.
@@ -75,7 +76,10 @@ export default function GoogleSignInButton({ next }: { next?: string }) {
         const res = await fetch('/api/forum/auth/google', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id_token: credential }),
+          // The device goes along because this same endpoint CREATES an
+          // account for a first-time Google user. The API records it only in
+          // that case — a returning member keeps what they registered from.
+          body: JSON.stringify({ id_token: credential, device: collectDeviceReport() }),
         })
 
         const json = (await res.json().catch(() => ({}))) as { message?: string }

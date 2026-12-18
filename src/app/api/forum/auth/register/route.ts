@@ -38,6 +38,16 @@ export async function POST(req: NextRequest) {
        */
       marketing_consent: body.marketing_consent === true,
       website: String(body.website ?? ''),
+      /*
+       * What the browser is. Whitelisted like everything else here — the
+       * handler drops anything it does not name, which is how
+       * `marketing_consent` was silently lost on its first attempt.
+       *
+       * Forwarded verbatim and un-inspected: App\Support\DeviceProfile is the
+       * one place that trims, bounds and drops, so a second opinion here would
+       * be a second definition to keep in step.
+       */
+      ...(body.device && typeof body.device === 'object' ? { device: body.device } : {}),
     }
   } catch {
     return NextResponse.json({ message: 'Malformed request.' }, { status: 400 })

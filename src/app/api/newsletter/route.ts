@@ -18,11 +18,15 @@ export async function POST(req: NextRequest) {
   }
 
   let email: string
+  // What the browser is. Optional in every part: a client with
+  // JavaScript off simply sends nothing and subscribes normally.
+  let device: unknown
   let fullName: string
   let website: string
   try {
     const body = await req.json()
     email = String(body.email ?? '')
+    device = body.device
     // Honeypot. Forwarded verbatim so the SERVER decides — a proxy that
     // silently dropped it would disable the trap for every site at once.
     website = String(body.website ?? '')
@@ -39,7 +43,14 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     }),
-    body: JSON.stringify({ email, ...(fullName ? { full_name: fullName } : {}), ...(website ? { website } : {}) }),
+    body: JSON.stringify({
+      email,
+      ...(fullName ? { full_name: fullName } : {}),
+      ...(website ? { website } : {}),
+      // Forwarded verbatim: App\Support\DeviceProfile is the one place
+      // that trims, bounds and drops.
+      ...(device && typeof device === 'object' ? { device } : {}),
+    }),
   })
 
   // Forward the upstream status + body so the client can surface validation

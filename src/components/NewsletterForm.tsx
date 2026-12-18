@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { collectDeviceReport } from '@/lib/deviceReport'
 import { COPY } from '@/constants/copy'
 import { useToast } from '@/components/ToastProvider'
 import { isValidEmail } from '@/lib/email'
@@ -37,7 +38,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, website }),
+        body: JSON.stringify({ email, website, device: collectDeviceReport() }),
       })
       if (!res.ok) {
         // Surface backend validation (e.g. 422 "You are already subscribed.").

@@ -50,5 +50,21 @@ export function visitorHeaders(
 
   if (country) headers['X-Visitor-Country'] = country
 
+  /*
+   * WHAT the visitor's browser is — the other half of the two facts above.
+   *
+   * The API cannot read this itself either. By the time the call arrives the
+   * `User-Agent` header is NODE'S, because this server is the one making it —
+   * exactly the trap the address headers exist for, and with exactly the same
+   * failure mode: every subscriber and every member filed under the same
+   * server-side fetch agent, silently, and indistinguishably from a real one.
+   *
+   * So the browser's own is forwarded under a name no proxy in the path
+   * claims, and believed on the same terms as the rest.
+   */
+  const ua = req.headers.get('user-agent')?.trim()
+
+  if (ua) headers['X-Visitor-UA'] = ua
+
   return headers
 }

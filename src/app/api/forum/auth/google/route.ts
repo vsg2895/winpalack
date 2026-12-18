@@ -26,10 +26,15 @@ export async function POST(req: NextRequest) {
   }
 
   let idToken: string
+  let device: unknown
 
   try {
     const body = await req.json()
     idToken = String(body.id_token ?? '')
+    // Only used when this call CREATES the account — a returning member keeps
+    // whatever they registered from. Forwarded verbatim; the server owns the
+    // shape (App\Support\DeviceProfile).
+    device = body.device
   } catch {
     return NextResponse.json({ message: 'Malformed request.' }, { status: 400 })
   }
@@ -45,7 +50,10 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     }),
-    body: JSON.stringify({ id_token: idToken }),
+    body: JSON.stringify({
+      id_token: idToken,
+      ...(device && typeof device === 'object' ? { device } : {}),
+    }),
   })
 
   const json = (await res.json().catch(() => ({}))) as {
