@@ -116,7 +116,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
                  sits at its right end, so input and action read as one
                  control. The ring brightens while the field has focus. */
               ? 'relative flex items-center gap-2 rounded-full bg-white/[0.06] p-1.5 ring-1 ring-white/15 transition-shadow focus-within:ring-emerald-400/70 md:w-[24rem] lg:w-[26rem] xl:w-[30rem]'
-              : 'relative flex gap-2'
+              : 'relative flex flex-col gap-2 sm:flex-row'
           }
         >
 
