@@ -242,6 +242,23 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
    * while that is short enough to stay on one line inside a button. Anything
    * longer falls back to this site's own standing claim label.
    */
+  /**
+   * The strings an admin may have rewritten for this site, or for THIS casino
+   * on this site.
+   *
+   * `page_copy` carries only the keys somebody actually overrode, already
+   * resolved: the casino's wording over the site's, every token substituted,
+   * and the third step already picked by whether this offer has a bonus code.
+   * Every `??` below therefore falls back to the sentence this page has always
+   * shipped — which is why an unreachable API, an API deployed before this
+   * field existed, and "nobody has changed anything" all render identically.
+   *
+   * It is declared HERE, above the first `??` that reads it, because several
+   * of them — the claim label, the line under the button — are computed long
+   * before the claim block further down.
+   */
+  const copy = offer.page_copy
+
   const bonusHeadline = (offer.bonuses ?? '')
     .split(/[.·|]/)[0]
     // Everything from here on is a CONDITION, not the prize — "for
@@ -260,9 +277,8 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
    * not the same as none.
    */
   const microcopy = [
-    offer.terms?.min_deposit?.trim() ? `Min deposit ${offer.terms.min_deposit.trim()}` : null,
-    'T&Cs apply',
-    '18+',
+    offer.terms?.min_deposit?.trim() ? (copy?.microcopy_deposit ?? `Min deposit ${offer.terms.min_deposit.trim()}`) : null,
+    copy?.microcopy_tail ?? 'T&Cs apply · 18+',
   ].filter((p): p is string => p !== null).join(' · ')
 
   const bonusCode = offer.terms?.bonus_code?.trim() ?? ''
@@ -292,23 +308,12 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
         },
   ]
 
-  /**
-   * The wording an admin may have rewritten for this site.
-   *
-   * `claim_guide` comes from /special-offers/{slug} ALREADY RESOLVED: this
-   * site's overrides where the admin set any, the shipped default everywhere
-   * else, {casino} and {code} substituted, and the third step already chosen
-   * by whether this offer carries a bonus code. The page renders it as given
-   * and decides nothing.
-   *
-   * `defaultSteps` above is the FALLBACK, not dead code. An API that cannot be
-   * reached, or one deployed before this field existed, leaves `claim_guide`
-   * undefined — and then the section keeps the sentences it has always shown
-   * instead of vanishing or rendering empty cards. Keep the two in step.
-   */
-  const claimGuide = offer.claim_guide
-  const claimHeading = claimGuide?.heading?.trim() || 'Claim it in 3 steps'
-  const steps = claimGuide?.steps?.length ? claimGuide.steps : defaultSteps
+  const claimHeading = copy?.claim_heading ?? 'Claim it in 3 steps'
+  const steps = [
+    { title: copy?.step_one_title ?? defaultSteps[0].title, body: copy?.step_one_body ?? defaultSteps[0].body },
+    { title: copy?.step_two_title ?? defaultSteps[1].title, body: copy?.step_two_body ?? defaultSteps[1].body },
+    { title: copy?.step_three_title ?? defaultSteps[2].title, body: copy?.step_three_body ?? defaultSteps[2].body },
+  ]
 
   /** Whether Key terms has anything to put in it — BonusTerms renders nothing
       when every field is null, and a heading over an empty card reads as terms
@@ -351,7 +356,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
               rel="nofollow sponsored noopener"
               className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
             >
-              Claim now
+              {copy?.sticky_cta ?? 'Claim now'}
             </a>
           </div>
         </div>
@@ -406,7 +411,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
                     rel="nofollow sponsored noopener"
                     className="mt-6 inline-flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-xl bg-emerald-600 px-8 text-[17px] font-semibold text-white transition-colors hover:bg-emerald-700 sm:w-auto"
                   >
-                    {claimLabel}
+                    {copy?.claim_cta ?? claimLabel}
                     <span aria-hidden>→</span>
                   </a>
                   <p className="mt-2.5 text-[13px] text-zinc-500">{microcopy}</p>
@@ -462,7 +467,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
               source; the mockup gives it a heading and a place of its own. */}
           {hasTerms && offer.terms && (
             <section className="mt-12" aria-labelledby="key-terms">
-              <h2 id="key-terms" className="text-2xl font-bold text-zinc-900 lg:text-3xl">Key terms</h2>
+              <h2 id="key-terms" className="text-2xl font-bold text-zinc-900 lg:text-3xl">{copy?.terms_heading ?? 'Key terms'}</h2>
               <div className="[&>section]:mt-4 [&>section]:p-5 lg:[&_dl]:grid-cols-4">
                 <BonusTerms terms={offer.terms} />
               </div>
@@ -471,7 +476,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
 
           {offer.description && (
             <section className="mt-12" aria-labelledby="about-offer">
-              <h2 id="about-offer" className="text-2xl font-bold text-zinc-900 lg:text-3xl">About this offer</h2>
+              <h2 id="about-offer" className="text-2xl font-bold text-zinc-900 lg:text-3xl">{copy?.about_heading ?? 'About this offer'}</h2>
               <div className="prose prose-zinc mt-4 min-w-0 max-w-[72ch] lg:prose-lg" dangerouslySetInnerHTML={{ __html: offer.description }} />
             </section>
           )}
@@ -484,7 +489,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
                 href={`/casinos/${offer.casino.slug}`}
                 className="-my-3 inline-flex min-h-11 items-center py-3 text-[17px] font-semibold text-emerald-700 underline underline-offset-4 hover:text-emerald-800"
               >
-                Read the full {offer.casino.name} review
+                {copy?.review_link ?? `Read the full ${offer.casino.name} review`}
               </Link>
             </p>
           )}
