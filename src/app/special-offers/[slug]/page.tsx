@@ -365,7 +365,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
       <main className="px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[90rem]">
           <nav className="mb-6 text-sm text-zinc-400">
-            <Link href="/" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Home</Link> / <Link href="/special-offers" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">Special Offers</Link> / <span className="text-zinc-600">{offer.title}</span>
+            <Link href="/" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">{copy?.breadcrumb_home ?? 'Home'}</Link> / <Link href="/special-offers" className="inline-block -mx-1 px-1 py-3 -my-3 hover:text-emerald-600">{copy?.breadcrumb_offers ?? 'Special Offers'}</Link> / <span className="text-zinc-600">{offer.title}</span>
           </nav>
 
           {/* ── HERO ─────────────────────────────────────────────────────────
@@ -394,13 +394,17 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
                   understands why there is nothing to press. */}
               {offer.terms?.expired ? (
                 <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-                  This offer ended
-                  {offer.terms.expires_at ? (
-                    <> on <time dateTime={offer.terms.expires_at}>{offer.terms.expires_at}</time></>
-                  ) : null}
-                  . It is no longer available to claim.{' '}
+                  {copy?.expired_note ?? (
+                    <>
+                      This offer ended
+                      {offer.terms.expires_at ? (
+                        <> on <time dateTime={offer.terms.expires_at}>{offer.terms.expires_at}</time></>
+                      ) : null}
+                      . It is no longer available to claim.
+                    </>
+                  )}{' '}
                   <Link href="/special-offers" className="underline underline-offset-4">
-                    See current offers
+                    {copy?.expired_link ?? 'See current offers'}
                   </Link>
                 </p>
               ) : showClaim ? (
@@ -423,7 +427,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
                 {offer.rating.toFixed(1)}
                 {offer.casino && (
                   <>
-                    {' · Offer by '}
+                    {` · ${copy?.hero_offer_by ?? 'Offer by'} `}
                     <Link href={`/casinos/${offer.casino.slug}`} className="font-semibold text-emerald-700 hover:underline">{offer.casino.name}</Link>
                   </>
                 )}
