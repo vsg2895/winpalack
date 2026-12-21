@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { getBonusArea, getSpecialOffers } from '@/lib/api'
+import { getBonusArea, getOfferListingCopy, getSpecialOffers } from '@/lib/api'
 import { buildWebPageSchema, jsonLdScript, SHARE_IMAGES } from '@/lib/seo'
 import { COPY } from '@/constants/copy'
 import SpecialOfferCard from '@/components/SpecialOfferCard'
@@ -30,7 +30,22 @@ export default async function SpecialOffersPage() {
   // list is what catches offers filed under NO category — without it an
   // uncategorised offer would silently vanish from the page it has always
   // appeared on, which is a regression dressed up as a feature.
-  const [res, sections] = await Promise.all([getSpecialOffers(), getBonusArea({ full: true })])
+  /*
+   * The admin's wording for this page, or `{}` when nobody has changed
+   * anything — and `{}` is also what an unreachable copy endpoint returns, so
+   * every `??` below falls back to the heading this page already ships and the
+   * two cases need no telling apart.
+   *
+   * `generateMetadata` above is deliberately NOT wired to this. The <title>
+   * and meta description of a listing already have an owner — the per-site SEO
+   * patterns screen — and having two screens write the same tag is how they
+   * end up disagreeing.
+   */
+  const [res, sections, copy] = await Promise.all([
+    getSpecialOffers(),
+    getBonusArea({ full: true }),
+    getOfferListingCopy(),
+  ])
   const offers = res.data
 
   const grouped = sections.filter((section) => section.offers.length > 0)
@@ -40,9 +55,9 @@ export default async function SpecialOffersPage() {
   // These listing pages carried no structured data at all. A WebPage node
   // anchors them into the site graph so they are not read as orphans.
   const webPage = buildWebPageSchema({
-    name: COPY.specialOffers.pageTitle,
+    name: copy.listing_title ?? COPY.specialOffers.pageTitle,
     url: `${SITE_URL}/special-offers`,
-    description: COPY.specialOffers.pageDescription,
+    description: copy.listing_intro ?? COPY.specialOffers.pageDescription,
   })
 
   return (
@@ -53,11 +68,11 @@ export default async function SpecialOffersPage() {
           strip, so the listing is the strip with the caps lifted. */}
       <div className="mx-auto max-w-[90rem]">
         <header className="mb-4 sm:mb-8">
-          <h1 className="text-2xl font-bold sm:text-3xl text-zinc-900">{COPY.specialOffers.pageTitle}</h1>
-          <p className="mt-1 text-sm text-zinc-500 sm:mt-2 sm:text-base">{COPY.specialOffers.pageDescription}</p>
+          <h1 className="text-2xl font-bold sm:text-3xl text-zinc-900">{copy.listing_title ?? COPY.specialOffers.pageTitle}</h1>
+          <p className="mt-1 text-sm text-zinc-500 sm:mt-2 sm:text-base">{copy.listing_intro ?? COPY.specialOffers.pageDescription}</p>
         </header>
         {offers.length === 0 ? (
-          <p className="text-zinc-500">{COPY.specialOffers.noResults}</p>
+          <p className="text-zinc-500">{copy.listing_empty ?? COPY.specialOffers.noResults}</p>
         ) : grouped.length > 0 ? (
           /* Grouped under each category's own title, matching the home page and
              the Bonus menu. The ids are what the menu's anchors point at, so

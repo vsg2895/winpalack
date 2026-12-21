@@ -4,7 +4,7 @@ import type { Category } from '@shared/types/category'
 import type { Continent, Country } from '@shared/types/country'
 import type { PublicCasinoReviewsResponse, PublicReviewFeedResponse } from '@shared/types/casinoReview'
 import type { CmsPage } from '@shared/types/cmsPage'
-import type { SpecialOffer } from '@shared/types/specialOffer'
+import type { SpecialOffer, SpecialOfferListingCopy } from '@shared/types/specialOffer'
 import type { SocialLink } from '@shared/types/socialLink'
 import type { SiteNavigation } from '@shared/types/navItem'
 import type { Facet } from '@shared/types/facet'
@@ -303,6 +303,28 @@ export const getReviewFeed = (
   optionalFetch(`/reviews?page=${page}`, ['reviews', 'casinos'])
 
 // ── Special Offers ───────────────────────────────────────────────────────────
+/**
+ * The admin's wording for the /special-offers LISTING page, or `{}`.
+ *
+ * FAIL-SOFT, unlike publicFetch above, which throws. This is the page's
+ * headings, not its content: a listing that 500s because a copy endpoint
+ * hiccuped is a worse page than one showing the headings it already ships.
+ * `{}` is also what an untouched site returns, so the two are handled by the
+ * same `??` at the call site and there is nothing extra to get wrong.
+ */
+export async function getOfferListingCopy(): Promise<SpecialOfferListingCopy> {
+  try {
+    const body = await publicFetch<ApiResponse<SpecialOfferListingCopy>>(
+      '/special-offers/page-copy',
+      ['special-offers'],
+    )
+
+    return body.data ?? {}
+  } catch {
+    return {}
+  }
+}
+
 export const getSpecialOffers = (
   category?: string,
   limit?: number,
