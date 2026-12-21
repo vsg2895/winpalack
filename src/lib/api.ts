@@ -4,7 +4,7 @@ import type { Category } from '@shared/types/category'
 import type { Continent, Country } from '@shared/types/country'
 import type { PublicCasinoReviewsResponse, PublicReviewFeedResponse } from '@shared/types/casinoReview'
 import type { CmsPage } from '@shared/types/cmsPage'
-import type { SpecialOffer, SpecialOfferListingCopy } from '@shared/types/specialOffer'
+import type { SiteChromeCopy, SpecialOffer, SpecialOfferListingCopy } from '@shared/types/specialOffer'
 import type { SocialLink } from '@shared/types/socialLink'
 import type { SiteNavigation } from '@shared/types/navItem'
 import type { Facet } from '@shared/types/facet'
@@ -318,6 +318,29 @@ export async function getOfferListingCopy(): Promise<SpecialOfferListingCopy> {
       '/special-offers/page-copy',
       ['special-offers'],
     )
+
+    return body.data ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * The admin's wording for the HEADER, NEWSLETTER BAR and FOOTER, or `{}`.
+ *
+ * Read by the root layout, so it reaches every page on this site — which is
+ * why it is its own endpoint and not part of the special-offers payload.
+ *
+ * FAIL-SOFT, unlike publicFetch above, which throws. These are the strings
+ * around the page rather than the page itself: a site whose every route 500s
+ * because a copy endpoint hiccuped is far worse than one showing the header it
+ * already ships. `{}` is also what an untouched site returns, so "nothing
+ * overridden" and "could not reach it" are handled by the same `??` at the
+ * call site and there is nothing extra to get wrong.
+ */
+export async function getSiteCopy(): Promise<SiteChromeCopy> {
+  try {
+    const body = await publicFetch<ApiResponse<SiteChromeCopy>>('/site-copy', ['site-copy'])
 
     return body.data ?? {}
   } catch {

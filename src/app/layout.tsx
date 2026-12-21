@@ -4,6 +4,7 @@ import Link from 'next/link'
 import NewsletterForm from '@/components/NewsletterForm'
 import SubscribeModal from '@/components/SubscribeModal'
 import ToastProvider from '@/components/ToastProvider'
+import { SiteCopyProvider } from '@/components/SiteCopy'
 import SocialIcons from '@/components/SocialIcons'
 import CookieConsent from '@/components/CookieConsent'
 import BonusMenu from '@/components/BonusMenu'
@@ -20,7 +21,7 @@ import Logo from '@/components/Logo'
 import SearchOverlay from '@/components/SearchOverlay'
 import MobileNav from '@/components/MobileNav'
 import HeaderAccount from '@/components/forum/HeaderAccount'
-import { getSocialLinks, hasSpecialOffers, getSiteFeatures, getNavigation, getArticles, getNews, getBonusArea, getCategories, getEditorial, getPage } from '@/lib/api'
+import { getSocialLinks, hasSpecialOffers, getSiteFeatures, getNavigation, getArticles, getNews, getBonusArea, getCategories, getEditorial, getPage, getSiteCopy } from '@/lib/api'
 import { buildOrganizationSchema, buildWebSiteSchema, jsonLdScript, SHARE_IMAGES } from '@/lib/seo'
 import { NEWSLETTER_ANCHOR, SITE_URL, SUBSCRIBE_ENABLED } from '@/lib/config'
 import { COPY } from '@/constants/copy'
@@ -148,6 +149,19 @@ const NAV_LINKS = [
   { href: '/reviews', label: COPY.nav.forum },
 ]
 
+/*
+ * Which admin field renames which menu item. Declared beside NAV_LINKS so the
+ * two cannot drift: a link with no entry here simply keeps its own label,
+ * which is the right failure. /countries, /reviews, /news and /guides are
+ * deliberately absent — they exist on this site alone, and this site has the
+ * admin Navigation screen, which renames any link it authors.
+ */
+const NAV_COPY_KEYS: Record<string, 'nav_casinos' | 'nav_offers' | 'nav_categories'> = {
+  '/casinos': 'nav_casinos',
+  '/special-offers': 'nav_offers',
+  '/categories': 'nav_categories',
+}
+
 function ShieldMark() {
   return (
     <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 shadow-lg shadow-emerald-500/30">
@@ -161,6 +175,15 @@ function ShieldMark() {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  /*
+   * The admin's wording for the header, newsletter bar and footer.
+   *
+   * Only keys somebody overrode are present, so every read below is
+   * `siteCopy.x ?? <this site's own string>` and an untouched site — or an
+   * unreachable API, which returns the same `{}` — renders exactly as it
+   * always did. See getSiteCopy(), which never throws.
+   */
+  const siteCopy = await getSiteCopy()
   let socialLinks: SocialLink[] = []
   try {
     socialLinks = (await getSocialLinks()).data
@@ -258,6 +281,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     if (href === '/reviews') return showForum
     return true
   })
+    /*
+     * The admin's renames, applied to the BUILT-IN menu only.
+     *
+     * An admin-authored navigation is taken as authored a few lines below, and
+     * the Navigation screen already renames every link it holds — applying
+     * these on top would be two screens arguing over one label.
+     */
+    .map(({ href, label }) => ({ href, label: siteCopy[NAV_COPY_KEYS[href]] ?? label }))
 
   // An admin-managed menu is taken AS AUTHORED — no feature filtering. If an
   // editor put a link in the menu, they meant it; silently dropping it because
@@ -287,9 +318,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const footerIdentity = [
     legal.legal_entity_name,
     legal.company_number ? `Company no. ${legal.company_number}` : null,
-    // The admin's address first; the one in copy.ts until it is set, so the
-    // footer carries an address like every sibling site does.
-    legal.registered_address ?? (COPY.footer.postalAddress || null),
+    /*
+     * Three sources, most specific first: the Editorial screen's registered
+     * address, then the Offer page texts override, then the one compiled into
+     * copy.ts — so the footer carries an address like every sibling site does.
+     * The `|| null` is what turns a blank address into "omit the line", and it
+     * needs its own parentheses: `??` and `||` cannot be mixed without them.
+     */
+    (legal.registered_address ?? siteCopy.footer_postal_address ?? COPY.footer.postalAddress) || null,
   ].filter((part): part is string => part !== null)
 
   // How We Rate is not one of the seeded pages: linked only once it exists and
@@ -311,6 +347,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             Consent Mode defaults: analytics denied until "Accept All" — see
             ConsentModeScript. */}
         <ConsentModeScript />
+        <SiteCopyProvider copy={siteCopy}>
         <ToastProvider>
         <script
           type="application/ld+json"
@@ -354,7 +391,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     <BonusMenu
                       key={href}
                       label={COPY.nav.bonus}
-                      allLabel={COPY.nav.allOffers}
+                      allLabel={(siteCopy.nav_all_offers ?? COPY.nav.allOffers)}
                       href={href}
                       items={bonusMenuItems}
                     />
@@ -366,7 +403,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     <BonusMenu
                       key={href}
                       label={label}
-                      allLabel={COPY.nav.allCasinos}
+                      allLabel={(siteCopy.nav_all_casinos ?? COPY.nav.allCasinos)}
                       href={href}
                       itemBasePath="/categories"
                       items={categoryMenuItems}
@@ -411,9 +448,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 links={headerLinks}
                 bonusSections={bonusMenuItems}
                 casinoCategories={categoryMenuItems}
-                casinosAllLabel={COPY.nav.allCasinos}
+                casinosAllLabel={(siteCopy.nav_all_casinos ?? COPY.nav.allCasinos)}
                 bonusLabel={COPY.nav.bonus}
-                bonusAllLabel={COPY.nav.allOffers}
+                bonusAllLabel={(siteCopy.nav_all_offers ?? COPY.nav.allOffers)}
                 bonusEnabled={bonusEnabled}
               />
             </div>
@@ -478,11 +515,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   <p className="font-display text-lg font-semibold text-slate-900 lg:text-2xl">{SITE_NAME}</p>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-slate-500 lg:text-base">
-                  A curated, independent guide to the finest online casinos and exclusive offers.
+                  {siteCopy.footer_tagline ?? 'A curated, independent guide to the finest online casinos and exclusive offers.'}
                 </p>
                 {socialLinks.length > 0 && (
                   <div className="mt-5">
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">Follow us</p>
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">{siteCopy.footer_follow_us ?? 'Follow us'}</p>
                     <SocialIcons links={socialLinks} />
                   </div>
                 )}
@@ -497,7 +534,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <div className="sm:shrink-0">
                 {/* mb-1, not mb-3: each row below now carries its own vertical
                     padding, so the old margin stacked on top of it. */}
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">Explore</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-500 lg:text-sm">{siteCopy.footer_explore_heading ?? 'Explore'}</p>
                 {/* NO gap. Every row is `min-h-11`, so the row height IS the
                     rhythm — see constants/footerNav.ts. `lg:gap-3` on top of
                     44px rows is what made this column 56px per item on desktop
@@ -513,7 +550,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                       <FooterBonusMenu
                         key={href}
                         label={COPY.nav.bonus}
-                        allLabel={COPY.nav.allOffers}
+                        allLabel={(siteCopy.nav_all_offers ?? COPY.nav.allOffers)}
                         href={href}
                         items={bonusMenuItems}
                       />
@@ -521,7 +558,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                       <FooterBonusMenu
                         key={href}
                         label={label}
-                        allLabel={COPY.nav.allCasinos}
+                        allLabel={(siteCopy.nav_all_casinos ?? COPY.nav.allCasinos)}
                         href={href}
                         itemBasePath="/categories"
                         items={categoryMenuItems}
@@ -563,7 +600,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
             <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-slate-200/70 pt-6 sm:flex-row">
               <div className="text-center sm:text-left">
-                <p className="text-xs text-slate-400">© {new Date().getFullYear()} {SITE_NAME}. All rights reserved.</p>
+                <p className="text-xs text-slate-400">{(siteCopy.footer_copyright ?? '© {year} {site}. All rights reserved.')
+                .replace('{year}', String(new Date().getFullYear()))
+                .replace('{site}', SITE_NAME)}</p>
                 {/* The operator's legal identity, from the admin's site settings
                     (Sites → Edit → Legal identity). It used to be a hardcoded
                     address here; now each part renders only when it is set, and
@@ -584,10 +623,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-emerald-600 text-emerald-600 text-[13px] font-extrabold">
                   18+
                 </span>
-                Gamble responsibly
+                {siteCopy.footer_responsibly_lead ?? 'Gamble responsibly'}
               </p>
             </div>
-            <p className="mt-4 text-xs text-slate-400">{COPY.footer.disclaimer}</p>
+            <p className="mt-4 text-xs text-slate-400">{(siteCopy.footer_disclaimer ?? COPY.footer.disclaimer)}</p>
           </div>
           </div>
         </footer>
@@ -619,6 +658,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </Suspense>
         <GaEvents />
         </ToastProvider>
+        </SiteCopyProvider>
       </body>
     </html>
   )

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { collectDeviceReport } from '@/lib/deviceReport'
 import { COPY } from '@/constants/copy'
+import { useSiteCopy } from '@/components/SiteCopy'
 import { useToast } from '@/components/ToastProvider'
 import { isValidEmail } from '@/lib/email'
 import { trackEvent } from '@/lib/ga'
@@ -15,6 +16,7 @@ import { trackEvent } from '@/lib/ga'
  * behaviour is identical in both.
  */
 export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' | 'band' }) {
+  const siteCopy = useSiteCopy()
   const band = variant === 'band'
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -49,7 +51,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
         }
 
         setSuggestedEmail(data.suggested_email ?? null)
-        toast(data.errors?.email?.[0] ?? data.message ?? COPY.newsletter.error, 'error')
+        toast(data.errors?.email?.[0] ?? data.message ?? (siteCopy.newsletter_error ?? COPY.newsletter.error), 'error')
         return
       }
       // The API reports whether a verification email is actually going out
@@ -61,10 +63,10 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
 
       trackEvent('sign_up', { method: 'newsletter', form_location: 'footer' })
       // Keep the form in place; confirm via a top-corner toast.
-      toast(emailSent === false ? COPY.newsletter.successNoEmail : COPY.newsletter.success, 'success')
+      toast(emailSent === false ? (siteCopy.newsletter_success_no_email ?? COPY.newsletter.successNoEmail) : (siteCopy.newsletter_success ?? COPY.newsletter.success), 'success')
       setEmail('')
     } catch {
-      toast(COPY.newsletter.error, 'error')
+      toast((siteCopy.newsletter_error ?? COPY.newsletter.error), 'error')
     } finally {
       setLoading(false)
     }
@@ -96,13 +98,13 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
           /* Title and subtitle on ONE baseline from `lg`, stacked below it:
              at tablet widths the pair would push the form off the row. */
           <div className="min-w-0 lg:flex lg:items-baseline lg:gap-3">
-            <p className="whitespace-nowrap font-display text-base font-semibold sm:text-lg tracking-tight text-white lg:text-xl">{COPY.newsletter.title}</p>
-            <p className="mt-0.5 text-sm text-slate-300/90 lg:mt-0 lg:truncate lg:text-base">{COPY.newsletter.subtitle}</p>
+            <p className="whitespace-nowrap font-display text-base font-semibold sm:text-lg tracking-tight text-white lg:text-xl">{(siteCopy.newsletter_title ?? COPY.newsletter.title)}</p>
+            <p className="mt-0.5 text-sm text-slate-300/90 lg:mt-0 lg:truncate lg:text-base">{(siteCopy.newsletter_subtitle ?? COPY.newsletter.subtitle)}</p>
           </div>
         ) : (
           <div className="min-w-0">
-            <p className="font-display text-base font-semibold text-slate-900">{COPY.newsletter.title}</p>
-            <p className="mt-0.5 text-sm text-slate-500">{COPY.newsletter.subtitle}</p>
+            <p className="font-display text-base font-semibold text-slate-900">{(siteCopy.newsletter_title ?? COPY.newsletter.title)}</p>
+            <p className="mt-0.5 text-sm text-slate-500">{(siteCopy.newsletter_subtitle ?? COPY.newsletter.subtitle)}</p>
           </div>
         )}
       </div>
@@ -162,14 +164,18 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={COPY.newsletter.placeholder}
-            aria-label={COPY.newsletter.emailLabel}
+            placeholder={(siteCopy.newsletter_placeholder ?? COPY.newsletter.placeholder)}
+            aria-label={(siteCopy.newsletter_email_label ?? COPY.newsletter.emailLabel)}
             // The band's field has NO border: a white pill lifted by a soft
             // shadow, with the emerald ring appearing only on focus.
             className={
               band
                 // Transparent inside the pill: the pill's ring is the focus cue.
-                ? 'min-h-11 w-full min-w-0 flex-1 rounded-full border-0 bg-transparent px-4 text-base text-white placeholder:text-slate-400 focus:outline-none'
+                // `lg:min-h-12` MIRRORS THE BUTTON, which carries the same bump.
+                // Without it the field stayed 44px from `lg` while the button grew
+                // to 48px, and the two sit inside ONE pill — so the mismatch read
+                // as a crooked control rather than as a deliberate size.
+                ? 'min-h-11 lg:min-h-12 w-full min-w-0 flex-1 rounded-full border-0 bg-transparent px-4 text-base text-white placeholder:text-slate-400 focus:outline-none'
                 : 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 sm:w-72'
             }
           />
@@ -182,7 +188,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
                 : 'min-h-11 shrink-0 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-emerald-500/30 transition-transform hover:scale-[1.03] disabled:opacity-60'
             }
           >
-            {loading ? COPY.newsletter.checking : COPY.newsletter.button}
+            {loading ? (siteCopy.newsletter_checking ?? COPY.newsletter.checking) : (siteCopy.newsletter_button ?? COPY.newsletter.button)}
           </button>
         </form>
 
