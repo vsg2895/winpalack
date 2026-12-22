@@ -338,24 +338,9 @@ export async function getOfferListingCopy(): Promise<SpecialOfferListingCopy> {
  * overridden" and "could not reach it" are handled by the same `??` at the
  * call site and there is nothing extra to get wrong.
  */
-export async function getSiteCopy(offerSlug?: string): Promise<SiteChromeCopy> {
+export async function getSiteCopy(): Promise<SiteChromeCopy> {
   try {
-    /*
-     * `offerSlug` is passed by the LAYOUT of /special-offers/[slug] and by
-     * nothing else. That is the one route whose chrome wraps a page about a
-     * single operator, so it is the one route where the API can resolve a
-     * casino and answer with that casino's header, newsletter bar and footer
-     * layered over the site's. Everywhere else the chrome is the site's.
-     *
-     * The slug goes through URLSearchParams, so a slug with a space or an
-     * ampersand cannot break the query — and the tag carries it too, or one
-     * offer's revalidation would clear every other offer's chrome.
-     */
-    const path = offerSlug === undefined || offerSlug === ''
-      ? '/site-copy'
-      : `/site-copy?${new URLSearchParams({ offer: offerSlug }).toString()}`
-
-    const body = await publicFetch<ApiResponse<SiteChromeCopy>>(path, ['site-copy'])
+    const body = await publicFetch<ApiResponse<SiteChromeCopy>>('/site-copy', ['site-copy'])
 
     return body.data ?? {}
   } catch {
