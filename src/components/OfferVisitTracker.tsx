@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { consentChoice } from './CookieConsent'
+import { collectDeviceReport } from '@/lib/deviceReport'
 
 /**
  * Records a visit to a Special Offer page.
@@ -134,6 +135,16 @@ export default function OfferVisitTracker({ specialOfferId }: Props) {
         screen: `${window.screen.width}x${window.screen.height}`,
         platform: navigator.platform || null,
         consent,
+        /*
+         * What the browser itself says it is — the same block the newsletter
+         * form posts, from the same helper, so one visitor is described
+         * identically wherever they turn up.
+         *
+         * The three lines above stay: they are what the admin's existing
+         * filters query. This is additive, returns undefined when the browser
+         * answers nothing, and is dropped from the JSON when it does.
+         */
+        device: collectDeviceReport(),
       })
 
       // Phase 2, in parallel and entirely optional. `allSettled` so one

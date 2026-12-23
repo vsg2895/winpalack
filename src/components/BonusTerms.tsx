@@ -1,4 +1,4 @@
-import type { SpecialOfferTerms } from '@shared/types/specialOffer'
+import type { SpecialOfferTerms, SpecialOfferPageCopy } from '@shared/types/specialOffer'
 
 /**
  * The terms a player needs before depositing, as labelled figures.
@@ -15,7 +15,9 @@ import type { SpecialOfferTerms } from '@shared/types/specialOffer'
  * requirement stated without a route to the operator's own terms is the pattern
  * regulators object to.
  */
-export default function BonusTerms({ terms }: { terms: SpecialOfferTerms }) {
+export default function BonusTerms(
+  { terms, copy }: { terms: SpecialOfferTerms; copy?: SpecialOfferPageCopy },
+) {
   const rows: Array<[string, string]> = []
 
   const push = (label: string, value: string | null) => {
@@ -23,10 +25,12 @@ export default function BonusTerms({ terms }: { terms: SpecialOfferTerms }) {
     if (trimmed !== '') rows.push([label, trimmed])
   }
 
-  push('Wagering', terms.wagering_requirement)
-  push('Min deposit', terms.min_deposit)
-  push('Max cashout', terms.max_cashout)
-  push('Bonus code', terms.bonus_code)
+  // `copy` is OPTIONAL: this component also renders on casino pages, which
+  // never fetch an offer's copy. Those keep the shipped labels.
+  push(copy?.terms_label_wagering ?? 'Wagering', terms.wagering_requirement)
+  push(copy?.terms_label_min_deposit ?? 'Min deposit', terms.min_deposit)
+  push(copy?.terms_label_max_cashout ?? 'Max cashout', terms.max_cashout)
+  push(copy?.terms_label_bonus_code ?? 'Bonus code', terms.bonus_code)
 
   if (rows.length === 0 && !terms.terms_url && !terms.expires_at) return null
 

@@ -473,7 +473,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
             <section className="mt-12" aria-labelledby="key-terms">
               <h2 id="key-terms" className="text-2xl font-bold text-zinc-900 lg:text-3xl">{copy?.terms_heading ?? 'Key terms'}</h2>
               <div className="[&>section]:mt-4 [&>section]:p-5 lg:[&_dl]:grid-cols-4">
-                <BonusTerms terms={offer.terms} />
+                <BonusTerms terms={offer.terms} copy={copy} />
               </div>
             </section>
           )}

@@ -27,6 +27,34 @@ import { NEWSLETTER_ANCHOR, SITE_URL, SUBSCRIBE_ENABLED } from '@/lib/config'
 import { COPY } from '@/constants/copy'
 import { resolveImageUrl } from '@/lib/images'
 import { LEGAL_PAGES } from '@/constants/legalPages'
+import type { SiteChromeCopy, SiteChromeFooterKey } from '@shared/types/specialOffer'
+
+/**
+ * Which admin field renames which footer link, keyed by the page's slug.
+ *
+ * The LABEL only. The slug stays whatever legalPages.ts says, so renaming a
+ * link in the admin can never change its URL, and a page with no entry here
+ * keeps the label the site ships.
+ */
+const FOOTER_LINK_COPY: Record<string, SiteChromeFooterKey> = {
+  about: 'footer_link_about',
+  contact: 'footer_link_contact',
+  'privacy-policy': 'footer_link_privacy_policy',
+  terms: 'footer_link_terms',
+  'cookie-policy': 'footer_link_cookie_policy',
+  disclaimer: 'footer_link_disclaimer',
+  'responsible-gambling': 'footer_link_responsible_gambling',
+  'affiliate-disclosure': 'footer_link_affiliate_disclosure',
+  'aml-policy': 'footer_link_aml_policy',
+  'kyc-policy': 'footer_link_kyc_policy',
+  'editorial-policy': 'footer_link_editorial_policy',
+}
+
+function footerLinkLabel(slug: string, label: string, copy: SiteChromeCopy): string {
+  const key = FOOTER_LINK_COPY[slug]
+  return (key !== undefined ? copy[key] : undefined) ?? label
+}
+
 import { FOOTER_NAV_LINK } from '@/constants/footerNav'
 import type { SocialLink } from '@shared/types/socialLink'
 import './globals.css'
@@ -332,7 +360,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // is published, so the footer never points at a 404 while it is a draft.
   const howWeRate = await getPage('how-we-rate').catch(() => null)
   const legalLinks = [
-    ...LEGAL_PAGES.map(({ slug, label }) => ({ slug, label })),
+    ...LEGAL_PAGES.map(({ slug, label }) => ({ slug, label: footerLinkLabel(slug, label, siteCopy) })),
     ...(howWeRate ? [{ slug: 'how-we-rate', label: 'How We Rate' }] : []),
   ]
 
@@ -621,7 +649,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   a screen reader needs the "18+" too. */}
               <p className="flex items-center gap-3 text-xs text-slate-400">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-emerald-600 text-emerald-600 text-[13px] font-extrabold">
-                  18+
+                  {siteCopy.footer_age_badge ?? '18+'}
                 </span>
                 {siteCopy.footer_responsibly_lead ?? 'Gamble responsibly'}
               </p>
