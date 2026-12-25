@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
 
 /**
@@ -46,6 +46,24 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  * background, because `color: transparent` would otherwise be inherited by the
  * popup and the list would be invisible.
  *
+ * ── AND WHY IT TAKES ITS COLOUR OFF THE FIELD AT RUNTIME ───────────────────
+ *
+ * The overlay has to look like the field's own text, and it CANNOT get there
+ * by inheritance: the field is its SIBLING, not its ancestor, so what the
+ * overlay inherits is whatever colour the surrounding section sets. That is
+ * the same colour on most of these designs, which is why this looked right
+ * everywhere it was checked — and wrong on every form whose field inverts its
+ * ground against the page. Measured in a browser on 2026-12-25: bigbrightday's
+ * navy bar drew it at 1.16:1, roulettingo 1.14:1, spinsunny 1.00:1 (the exact
+ * background colour), starspinly 1.07:1, winpalack's footer bar 1.17:1. The
+ * globe survives because an emoji carries its own colour; the country code and
+ * the chevron do not, so a visitor whose country WAS detected saw an empty box.
+ *
+ * So the colour is read off the field itself, once, after mount. A site that
+ * wants something else passes `labelClassName`, and then this does not run at
+ * all — a class the site chose must not be overridden by an inline style it
+ * cannot outrank.
+ *
  * ── DETECTION LIVES HERE, NOT IN THE FORM ──────────────────────────────────
  *
  * So that adding this control to a site's form is one import and one tag, and
@@ -53,9 +71,40 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  * after hydration, and only while the visitor has not already chosen — a
  * late-arriving answer must never overwrite a human's choice.
  *
+ * ── AND IT RUNS ON MOUNT, WITH NO STATE AND NO DEPENDENCIES ────────────────
+ *
+ * That is the whole point of the shape below, and it is not style.
+ *
+ * "Asked already" used to be STATE, and `asked` was in this effect's
+ * dependency array — so the effect set a value it depended on. React reacted
+ * the way it is supposed to: the state change re-ran the effect, and before a
+ * re-run it runs the PREVIOUS CLEANUP, which is the line that calls
+ * `ac.abort()`. The fetch was therefore cancelled microseconds after it
+ * started, on every mount, on every site. In Chrome against production it read
+ * `GET /api/visitor-country net::ERR_ABORTED`, and the picker never
+ * preselected anything although the endpoint answered `{"country":"AM"}`
+ * correctly to curl from the same machine.
+ *
+ * So: no state, an empty dependency array, and what the effect needs to read
+ * at the END of the request lives in a ref. A caller that passes an inline
+ * `onChange` cannot re-trigger it either, which the dependency array could
+ * never have survived.
+ *
  * Everything about it fails soft: no header, a non-answer, an offline fetch or
  * a country this list does not hold all leave the field on "not selected". The
  * field is optional, and a wrong preselection is worse than none.
+ *
+ * ── WHAT IT COSTS A SITE ───────────────────────────────────────────────────
+ *
+ * One request per visitor per week, and nothing on the page waits for it.
+ *
+ * A detected country is kept in `localStorage` for seven days, so every later
+ * page and every return visit inside that week preselects from memory with no
+ * network at all. A NON-answer is not stored: that case is already covered by
+ * the route's own `Cache-Control: private, max-age=300`, which stops a visitor
+ * the provider cannot place from asking again on every page, while expiring
+ * soon enough that turning Cloudflare's own geolocation on takes effect the
+ * same afternoon instead of a week later.
  */
 
 /**
@@ -67,6 +116,45 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  * than in the attribute. An inline style outranks both.
  */
 export const PICKER_PAD = '4.5rem'
+
+/**
+ * Where a detected country is remembered, and for how long.
+ *
+ * Seven days — the same window the platform's provider caches an address for,
+ * so the two layers expire together and nobody is preselected from an answer
+ * the server itself has already forgotten.
+ *
+ * `localStorage` is per origin, so each site remembers its own visitors and
+ * nothing is shared between them. Every access is wrapped: in a private window
+ * the accessor itself can throw, and detection must degrade to "ask again",
+ * never to a broken form.
+ */
+const REMEMBER_KEY = 'visitor-country'
+const REMEMBER_MS = 7 * 24 * 60 * 60 * 1000
+
+function remembered(): string | null {
+  try {
+    const raw = window.localStorage.getItem(REMEMBER_KEY)
+    if (!raw) return null
+
+    const { code, at } = JSON.parse(raw) as { code?: unknown; at?: unknown }
+    if (typeof code !== 'string' || typeof at !== 'number') return null
+    if (Date.now() - at > REMEMBER_MS) return null
+
+    return isKnownCountry(code) ? code : null
+  } catch {
+    return null
+  }
+}
+
+function remember(code: string): void {
+  try {
+    window.localStorage.setItem(REMEMBER_KEY, JSON.stringify({ code, at: Date.now() }))
+  } catch {
+    // Private browsing, or a full store. Detection still works; it is simply
+    // asked again next time, which is the behaviour this replaced anyway.
+  }
+}
 
 /** The regional-indicator pair for a code, or '' when there is nothing to draw. */
 function flagOf(code: string): string {
@@ -93,12 +181,44 @@ export default function CountrySelect({
   className?: string
   labelClassName?: string
 }) {
-  // Whether detection has run, so it runs once per mount and never twice.
-  const [asked, setAsked] = useState(false)
+  /*
+   * What the detection below reads when its answer finally lands.
+   *
+   * A ref and not the props themselves, because that effect must run ONCE on
+   * mount — see the note in the docblock about the abort it caused when these
+   * were dependencies.
+   */
+  const latest = useRef({ value, onChange })
+  latest.current = { value, onChange }
+
+  // The field's own text colour, copied onto the overlay. Null until it has
+  // been read, and null forever when the site passed a colour of its own.
+  const hostRef = useRef<HTMLSpanElement>(null)
+  const [fieldInk, setFieldInk] = useState<string | null>(null)
 
   useEffect(() => {
-    if (asked || value) return
-    setAsked(true)
+    if (labelClassName) return
+
+    // The field is the picker's sibling: same wrapper, next element along.
+    const field = hostRef.current?.parentElement?.querySelector('input')
+    if (!field) return
+
+    const ink = getComputedStyle(field).color
+    if (ink) setFieldInk(ink)
+  }, [labelClassName])
+
+  useEffect(() => {
+    // Never over a choice the visitor has already made.
+    if (latest.current.value) return
+
+    // This week's answer, if this browser still holds one. No network at all.
+    const known = remembered()
+
+    if (known) {
+      latest.current.onChange(known)
+
+      return
+    }
 
     let live = true
     const ac = new AbortController()
@@ -106,10 +226,16 @@ export default function CountrySelect({
     fetch('/api/visitor-country', { signal: ac.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { country?: string | null } | null) => {
-        const code = data?.country ?? null
-        // `live` because the visitor may have chosen one WHILE this was in
+        const code = data?.country?.trim().toUpperCase() ?? null
+        if (!live || !code || !isKnownCountry(code)) return
+
+        // Remembered whether or not it is applied: it is what the network
+        // said about this visitor, which a choice of theirs does not change.
+        remember(code)
+
+        // Re-read, because the visitor may have chosen one WHILE this was in
         // flight, and a late answer must never overwrite a human's choice.
-        if (live && code && isKnownCountry(code)) onChange(code.toUpperCase())
+        if (!latest.current.value) latest.current.onChange(code)
       })
       .catch(() => {
         // Deliberately silent. No detection is a supported outcome, not a
@@ -120,10 +246,12 @@ export default function CountrySelect({
       live = false
       ac.abort()
     }
-  }, [asked, value, onChange])
+    // ONCE on mount. Anything else cancels the request — see the docblock.
+  }, [])
 
   return (
     <span
+      ref={hostRef}
       // Pinned to the left INSIDE the field's own box. `z-10` because some
       // sites give the field a background, which would otherwise paint over
       // a picker that is earlier in the DOM.
@@ -161,11 +289,15 @@ export default function CountrySelect({
 
       {/* What the visitor actually sees. A globe while nothing is chosen, so
           the control reads as a country picker rather than as an empty box.
-          It inherits the field's own text colour unless a site says otherwise,
-          which is what makes one component fit a dark site and a light one. */}
+          It is painted in the FIELD's text colour, read off the field above,
+          which is what makes one component fit a dark site and a light one.
+          Until that read lands it keeps the inherited colour, which is the
+          right colour on most of these designs and wrong on none of them for
+          longer than a frame. */}
       <span
         aria-hidden
         className={`pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 pl-3 pr-1 text-sm ${labelClassName}`}
+        style={fieldInk ? { color: fieldInk } : undefined}
       >
         <span>{value ? flagOf(value) : '🌐'}</span>
         <span className="font-medium">{value || ''}</span>

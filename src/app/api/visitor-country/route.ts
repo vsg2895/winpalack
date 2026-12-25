@@ -49,6 +49,22 @@ const KEY = process.env.API_SITE_KEY
 const CACHE = { 'Cache-Control': 'private, max-age=300' }
 
 /**
+ * Which path produced the answer, as a response header.
+ *
+ * `header` is the free one: Cloudflare already decided, nothing was bought.
+ * `platform` means it fell through to the API and a lookup may have been
+ * billed. `none` means no answer at all.
+ *
+ * It exists because those three are indistinguishable from outside, and the
+ * difference is the whole cost of this feature — `curl -sI` on any site says
+ * at once whether Cloudflare's IP Geolocation is actually switched on. It
+ * names no address and says nothing about the visitor.
+ */
+function reply(country: string | null, source: 'header' | 'platform' | 'none') {
+  return NextResponse.json({ country }, { headers: { ...CACHE, 'X-Country-Source': source } })
+}
+
+/**
  * The platform's own lookup, for when Cloudflare did not answer.
  *
  * It is the SAME provider the admin's Country column is filled from, so the
@@ -105,8 +121,10 @@ export async function GET(req: NextRequest) {
   // exception rather than the rule — which is what keeps this from being a
   // lookup per visitor.
   if (fromHeader) {
-    return NextResponse.json({ country: fromHeader }, { headers: CACHE })
+    return reply(fromHeader, 'header')
   }
 
-  return NextResponse.json({ country: await fromPlatform(req) }, { headers: CACHE })
+  const country = await fromPlatform(req)
+
+  return reply(country, country ? 'platform' : 'none')
 }
