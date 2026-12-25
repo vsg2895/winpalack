@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { COPY } from '@/constants/copy'
 import { useToast } from '@/components/ToastProvider'
+import CountrySelect from '@/components/CountrySelect'
 import { isValidEmail } from '@/lib/email'
 import { trackEvent } from '@/lib/ga'
 
@@ -55,6 +56,9 @@ export default function SubscribeModal() {
   const [email, setEmail] = useState('')
   // Honeypot value; always '' for a human.
   const [website, setWebsite] = useState('')
+  // The country the visitor chose, or '' for not stated. Preselected from
+  // their own address by CountrySelect, which owns that detection.
+  const [country, setCountry] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
   const [alreadySubscribed, setAlreadySubscribed] = useState(false)
@@ -103,7 +107,7 @@ export default function SubscribeModal() {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, full_name: fullName, website }),
+        body: JSON.stringify({ email, full_name: fullName, website, country_code: country }),
       })
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as {
@@ -231,6 +235,17 @@ export default function SubscribeModal() {
                   placeholder={COPY.newsletter.placeholder}
                   aria-label={COPY.newsletter.emailLabel}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                />
+                {/* A full-width row, not the pill the header strip uses: this
+                    form is a column of full-width fields, and a 76px box in
+                    the middle of it would read as a stray control. Optional
+                    here too — the modal asks for a name it does not need
+                    either. */}
+                <CountrySelect
+                  value={country}
+                  onChange={setCountry}
+                  wide
+                  className="rounded-xl border border-slate-300 bg-white py-2.5 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
                 />
                 <button
                   type="submit"

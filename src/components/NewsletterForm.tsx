@@ -5,6 +5,7 @@ import { collectDeviceReport } from '@/lib/deviceReport'
 import { COPY } from '@/constants/copy'
 import { useSiteCopy } from '@/components/SiteCopy'
 import { useToast } from '@/components/ToastProvider'
+import CountrySelect from '@/components/CountrySelect'
 import { isValidEmail } from '@/lib/email'
 import { trackEvent } from '@/lib/ga'
 
@@ -21,6 +22,9 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [website, setWebsite] = useState('')
+  // The country the visitor chose, or '' for not stated. Preselected from
+  // their own address by CountrySelect, which owns that detection.
+  const [country, setCountry] = useState('')
   // A domain-typo correction from SendGrid, e.g. user@gmial.com -> gmail.com.
   // The ONLY validation detail ever shown to a visitor: it is about their own
   // address, and it turns a dead form into a corrected signup.
@@ -40,7 +44,7 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, website, device: collectDeviceReport() }),
+        body: JSON.stringify({ email, website, country_code: country, device: collectDeviceReport() }),
       })
       if (!res.ok) {
         // Surface backend validation (e.g. 422 "You are already subscribed.").
@@ -159,6 +163,26 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
               pointerEvents: 'none',
             }}
           />
+          {/* Inside the pill, before the address: the field is optional, so it
+              sits where it can be ignored without being in the way of the one
+              thing the form actually needs. Transparent and borderless,
+              because the pill around it already draws the control. */}
+          <CountrySelect
+            value={country}
+            onChange={setCountry}
+            // The BAND is one pill at every width, so the picker is always
+            // the compact 76px. The CARD stacks below `sm` and becomes a row
+            // above it, so there it is full width while stacked — a 76px box
+            // over a full-width field reads as a stray control.
+            //
+            // No text colour here: the select's own text is transparent by
+            // inline style, so a colour on it would do nothing. What the
+            // reader sees is the overlay, which `labelClassName` colours.
+            className={band ? 'w-[4.75rem]' : 'w-full sm:w-[4.75rem]'}
+            labelClassName={band ? 'text-slate-200' : 'text-slate-600'}
+          />
+          <span aria-hidden className={band ? 'h-5 w-px shrink-0 bg-white/15' : 'hidden'} />
+
           <input
             type="email"
             required

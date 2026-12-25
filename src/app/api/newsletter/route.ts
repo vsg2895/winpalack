@@ -23,6 +23,10 @@ export async function POST(req: NextRequest) {
   let device: unknown
   let fullName: string
   let website: string
+  // The country the visitor CHOSE on the form. Optional at every step: an
+  // untouched picker posts '' and the upstream Form Request treats that as
+  // "not stated" rather than refusing the signup.
+  let countryCode: string
   try {
     const body = await req.json()
     email = String(body.email ?? '')
@@ -32,6 +36,10 @@ export async function POST(req: NextRequest) {
     website = String(body.website ?? '')
     // Optional — only some forms (e.g. the subscribe modal) collect a name.
     fullName = String(body.full_name ?? '').trim()
+    // Forwarded as typed. App\Support\Countries is the one place that decides
+    // whether 'de' and 'DE' are the same country and whether a code exists at
+    // all, so normalising here would be a second opinion to keep in step.
+    countryCode = String(body.country_code ?? '').trim()
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 })
   }
@@ -47,6 +55,7 @@ export async function POST(req: NextRequest) {
       email,
       ...(fullName ? { full_name: fullName } : {}),
       ...(website ? { website } : {}),
+      ...(countryCode ? { country_code: countryCode } : {}),
       // Forwarded verbatim: App\Support\DeviceProfile is the one place
       // that trims, bounds and drops.
       ...(device && typeof device === 'object' ? { device } : {}),
