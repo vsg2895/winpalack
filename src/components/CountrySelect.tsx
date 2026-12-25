@@ -88,7 +88,9 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  * So: no state, an empty dependency array, and what the effect needs to read
  * at the END of the request lives in a ref. A caller that passes an inline
  * `onChange` cannot re-trigger it either, which the dependency array could
- * never have survived.
+ * never have survived. There is no AbortController anywhere in this file for
+ * the same reason — see `ask()`, which also makes two pickers on one page cost
+ * one request rather than two.
  *
  * Everything about it fails soft: no header, a non-answer, an offline fetch or
  * a country this list does not hold all leave the field on "not selected". The
@@ -156,6 +158,54 @@ function remember(code: string): void {
   }
 }
 
+/**
+ * The answer for this page, asked for ONCE however many pickers mount.
+ *
+ * Thirteen sites render the subscribe form TWICE from `layout.tsx` - once for
+ * the header row, once for the narrow layout - and React mounts BOTH of them,
+ * including the one whose classes hide it. Two instances mounting in the same
+ * commit each found an empty store and each asked the network: two requests
+ * for one visitor, and on the platform path two lookups where the whole design
+ * is built on there being at most one.
+ *
+ * So the PROMISE is shared, not the result. Whoever mounts first starts the
+ * request, anyone mounting while it is in flight awaits that same one, and it
+ * is kept once settled, so a picker mounted later - by winpalack's modal, or
+ * by a client-side navigation - reads the answer instead of asking again.
+ *
+ * There is NO AbortController here, and that is deliberate. A cancellation is
+ * what broke this in the first place (see the docblock), the body is a dozen
+ * bytes, and an instance that unmounts mid-flight must not take the answer
+ * away from the siblings still on the page. Unmounting stops a picker
+ * APPLYING an answer; it does not stop the asking.
+ */
+let asking: Promise<string | null> | null = null
+
+function ask(): Promise<string | null> {
+  if (!asking) {
+    asking = fetch('/api/visitor-country')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { country?: string | null } | null) => {
+        const code = data?.country?.trim().toUpperCase() ?? null
+        if (!code || !isKnownCountry(code)) return null
+
+        // Remembered whether or not a picker applies it: it is what the
+        // network said about this visitor, which a choice of theirs does not
+        // change.
+        remember(code)
+
+        return code
+      })
+      .catch(() => {
+        // Deliberately silent. No detection is a supported outcome, not a
+        // failure worth a console entry on every offline visitor.
+        return null
+      })
+  }
+
+  return asking
+}
+
 /** The regional-indicator pair for a code, or '' when there is nothing to draw. */
 function flagOf(code: string): string {
   if (!/^[A-Za-z]{2}$/.test(code)) return ''
@@ -221,32 +271,19 @@ export default function CountrySelect({
     }
 
     let live = true
-    const ac = new AbortController()
 
-    fetch('/api/visitor-country', { signal: ac.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { country?: string | null } | null) => {
-        const code = data?.country?.trim().toUpperCase() ?? null
-        if (!live || !code || !isKnownCountry(code)) return
+    void ask().then((code) => {
+      if (!live || !code) return
 
-        // Remembered whether or not it is applied: it is what the network
-        // said about this visitor, which a choice of theirs does not change.
-        remember(code)
-
-        // Re-read, because the visitor may have chosen one WHILE this was in
-        // flight, and a late answer must never overwrite a human's choice.
-        if (!latest.current.value) latest.current.onChange(code)
-      })
-      .catch(() => {
-        // Deliberately silent. No detection is a supported outcome, not a
-        // failure worth a console entry on every offline visitor.
-      })
+      // Re-read, because the visitor may have chosen one WHILE this was in
+      // flight, and a late answer must never overwrite a human's choice.
+      if (!latest.current.value) latest.current.onChange(code)
+    })
 
     return () => {
       live = false
-      ac.abort()
     }
-    // ONCE on mount. Anything else cancels the request — see the docblock.
+    // ONCE on mount. Anything else asks again — see the docblock.
   }, [])
 
   return (
