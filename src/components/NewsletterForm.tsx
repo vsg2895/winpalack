@@ -5,7 +5,7 @@ import { collectDeviceReport } from '@/lib/deviceReport'
 import { COPY } from '@/constants/copy'
 import { useSiteCopy } from '@/components/SiteCopy'
 import { useToast } from '@/components/ToastProvider'
-import CountrySelect from '@/components/CountrySelect'
+import CountrySelect, { PICKER_PAD } from '@/components/CountrySelect'
 import { isValidEmail } from '@/lib/email'
 import { trackEvent } from '@/lib/ga'
 
@@ -163,46 +163,35 @@ export default function NewsletterForm({ variant = 'card' }: { variant?: 'card' 
               pointerEvents: 'none',
             }}
           />
-          {/* Inside the pill, before the address: the field is optional, so it
-              sits where it can be ignored without being in the way of the one
-              thing the form actually needs. Transparent and borderless,
-              because the pill around it already draws the control. */}
-          <CountrySelect
-            value={country}
-            onChange={setCountry}
-            // The BAND is one pill at every width, so the picker is always
-            // the compact 76px. The CARD stacks below `sm` and becomes a row
-            // above it, so there it is full width while stacked — a 76px box
-            // over a full-width field reads as a stray control.
-            //
-            // No text colour here: the select's own text is transparent by
-            // inline style, so a colour on it would do nothing. What the
-            // reader sees is the overlay, which `labelClassName` colours.
-            className={band ? 'w-[4.75rem]' : 'w-full sm:w-[4.75rem]'}
-            labelClassName={band ? 'text-slate-200' : 'text-slate-600'}
-          />
-          <span aria-hidden className={band ? 'h-5 w-px shrink-0 bg-white/15' : 'hidden'} />
 
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={(siteCopy.newsletter_placeholder ?? COPY.newsletter.placeholder)}
-            aria-label={(siteCopy.newsletter_email_label ?? COPY.newsletter.emailLabel)}
-            // The band's field has NO border: a white pill lifted by a soft
-            // shadow, with the emerald ring appearing only on focus.
-            className={
-              band
-                // Transparent inside the pill: the pill's ring is the focus cue.
-                // `lg:min-h-12` MIRRORS THE BUTTON, which carries the same bump.
-                // Without it the field stayed 44px from `lg` while the button grew
-                // to 48px, and the two sit inside ONE pill — so the mismatch read
-                // as a crooked control rather than as a deliberate size.
-                ? 'min-h-11 lg:min-h-12 w-full min-w-0 flex-1 rounded-full border-0 bg-transparent px-4 text-base text-white placeholder:text-slate-400 focus:outline-none'
-                : 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 sm:w-72'
-            }
-          />
+          {/* The country picker sits INSIDE this field, so the field
+              keeps its own border and the picker is not a stray control
+              floating beside it. The wrapper mirrors the width the field
+              carries, so the row lays out exactly as it did. */}
+          <span className="relative flex items-center min-w-0 flex-1 sm:w-72">
+            <CountrySelect value={country} onChange={setCountry} />
+            <input
+                        type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={(siteCopy.newsletter_placeholder ?? COPY.newsletter.placeholder)}
+              aria-label={(siteCopy.newsletter_email_label ?? COPY.newsletter.emailLabel)}
+              // The band's field has NO border: a white pill lifted by a soft
+              // shadow, with the emerald ring appearing only on focus.
+              className={
+                band
+                  // Transparent inside the pill: the pill's ring is the focus cue.
+                  // `lg:min-h-12` MIRRORS THE BUTTON, which carries the same bump.
+                  // Without it the field stayed 44px from `lg` while the button grew
+                  // to 48px, and the two sit inside ONE pill — so the mismatch read
+                  // as a crooked control rather than as a deliberate size.
+                  ? 'min-h-11 lg:min-h-12 w-full min-w-0 flex-1 rounded-full border-0 bg-transparent px-4 text-base text-white placeholder:text-slate-400 focus:outline-none'
+                  : 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 sm:w-72'
+              }
+              style={{ paddingLeft: PICKER_PAD }}
+            />
+          </span>
           <button
             type="submit"
             disabled={loading}

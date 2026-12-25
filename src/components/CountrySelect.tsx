@@ -4,8 +4,25 @@ import { useEffect, useState } from 'react'
 import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
 
 /**
- * The subscribe form's country picker: optional, and preselected from the
- * visitor's own address when that can be worked out.
+ * The subscribe form's country picker: optional, preselected from the
+ * visitor's own address, and drawn INSIDE the email field.
+ *
+ * ── IT IS POSITIONED INSIDE THE INPUT, NOT BESIDE IT ───────────────────────
+ *
+ * It used to be a flex sibling of the field. That looked right on the two or
+ * three sites whose form is ONE pill holding the field and the button, and
+ * wrong on every site where the field carries its own border: the picker
+ * floated in the gap between the field and the button, attached to neither,
+ * and on the narrow forms it overlapped the button.
+ *
+ * So it is absolutely positioned against a wrapper that sits around the field,
+ * and the field is given left padding to clear it. The field keeps its own
+ * border, radius and background — whatever those are on this site — and the
+ * picker is simply inside them. One behaviour for all 31 designs, at every
+ * width, with nothing per-site to keep in step.
+ *
+ * {@see PICKER_PAD}, which is the matching padding and the single place the
+ * two halves of that arrangement agree on a number.
  *
  * ── IT IS A REAL `<select>` ────────────────────────────────────────────────
  *
@@ -17,13 +34,12 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  *
  * ── WHY THE LABEL IS DRAWN ON TOP OF IT ────────────────────────────────────
  *
- * A `<select>` shows the SAME text closed and open, so a list readable as
- * "Germany" would make the closed control ~200 characters wide at its worst
- * ("South Georgia & South Sandwich Islands") — inside a pill that also has to
- * hold an email field and a button. So the select's own text is made
+ * A `<select>` shows the SAME text closed and open and SIZES ITSELF TO ITS
+ * LONGEST OPTION — "South Georgia & South Sandwich Islands" is 307px. Inside
+ * an email field that is not an option, so the select's own text is made
  * transparent and a compact "flag + code" is painted over it.
  *
- * The select keeps every bit of its semantics: it is still focusable, still
+ * The select keeps every bit of its semantics: still focusable, still
  * announced, still the thing that receives the click. The overlay is
  * `aria-hidden` and `pointer-events-none`, so it is decoration over a real
  * control rather than a fake one. Each `<option>` sets its OWN colour and
@@ -42,6 +58,16 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
  * field is optional, and a wrong preselection is worse than none.
  */
 
+/**
+ * The left padding an email field needs so its text clears the picker.
+ *
+ * Applied as an INLINE STYLE by every form, never as a class: a `pl-*` utility
+ * and the site's own `px-*` are both padding utilities in one Tailwind layer,
+ * so which wins is decided by their order in the generated stylesheet rather
+ * than in the attribute. An inline style outranks both.
+ */
+export const PICKER_PAD = '4.5rem'
+
 /** The regional-indicator pair for a code, or '' when there is nothing to draw. */
 function flagOf(code: string): string {
   if (!/^[A-Za-z]{2}$/.test(code)) return ''
@@ -57,43 +83,15 @@ function flagOf(code: string): string {
 export default function CountrySelect({
   value,
   onChange,
-  /**
-   * The select's own box, INCLUDING ITS WIDTH.
-   *
-   * The width has to come from the call site and cannot be defaulted beside
-   * one: two width utilities on the same element are decided by their order
-   * in the generated stylesheet, not by their order in this attribute, so a
-   * site's `w-full sm:w-[4.75rem]` and a built-in `w-[4.75rem]` would fight
-   * and the winner would be whichever Tailwind happened to emit last. One
-   * class, no contest — hence the ternary below rather than a concatenation.
-   *
-   * Why a site passes its OWN breakpoint: these forms stack on a phone and
-   * become a pill at `sm`, `min-[400px]`, `min-[25rem]` or `min-[26rem]`
-   * depending on the site, and Tailwind generates classes by SCANNING THE
-   * SOURCE — a template string built here from a prop produces no CSS at all.
-   * So the literal lives where its form lives.
-   */
+  /** Extra classes for the picker's box — a site rarely needs any. */
   className = '',
-  /** The overlay's colour, when the site's ground needs something other than inherit. */
+  /** The overlay's colour, when inheriting from the field is not right. */
   labelClassName = '',
-  /**
-   * A full-width row instead of the compact pill.
-   *
-   * For a STACKED form — the subscribe modal, a card whose fields are a
-   * column — where there is room for the country's NAME and the compact
-   * "flag + code" would read as a stray 76px box in a column of full-width
-   * fields. In this mode the select shows its own text and the overlay is not
-   * drawn at all, so it is an ordinary native control with nothing clever
-   * about it. The compact mode exists only because a pill has to hold an
-   * email field and a button beside this one.
-   */
-  wide = false,
 }: {
   value: string
   onChange: (code: string) => void
   className?: string
   labelClassName?: string
-  wide?: boolean
 }) {
   // Whether detection has run, so it runs once per mount and never twice.
   const [asked, setAsked] = useState(false)
@@ -126,46 +124,30 @@ export default function CountrySelect({
 
   return (
     <span
-      // `items-stretch` and `self-stretch`, NOT `items-center`: in a pill the
-      // email field next to this is often taller than 44px (48px on several
-      // sites), and a centred 44px picker beside a 48px field reads as a
-      // crooked control rather than a smaller one. Stretching makes the
-      // picker take the row's height whatever that turns out to be; the
-      // overlay centres ITSELF with `inset-y-0`, so nothing here has to know
-      // how tall the row ended up.
-      className={wide ? 'relative block w-full' : 'relative inline-flex shrink-0 items-stretch self-stretch'}
+      // Pinned to the left INSIDE the field's own box. `z-10` because some
+      // sites give the field a background, which would otherwise paint over
+      // a picker that is earlier in the DOM.
+      className={`absolute inset-y-0 left-0 z-10 flex items-center ${className}`}
       title="Country (optional)"
     >
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Country (optional)"
-        // THE FIXED WIDTH IS LOAD-BEARING. A `<select>` sizes itself to its
-        // LONGEST option, and transparent text is still laid out — so without
-        // this the control measured 307px (the width of "South Georgia &
-        // South Sandwich Islands") inside a 480px pill and squeezed the email
-        // field to 32px. The overlay is what the width has to fit, and that
-        // is a flag, two letters and a chevron.
-        //
-        // `appearance-none` drops the native arrow, which would otherwise sit
-        // after invisible text and look detached from the overlay.
-        className={
-          wide
-            ? `min-h-11 w-full cursor-pointer bg-transparent px-3 text-base focus:outline-none ${className}`
-            : `min-h-11 shrink-0 cursor-pointer appearance-none bg-transparent pl-3 pr-2 text-sm focus:outline-none ${className || 'w-[4.75rem]'}`
-        }
+        // A FIXED width, sized to the overlay rather than to the options: a
+        // `<select>` lays out its longest option even when the text is
+        // transparent, which is how this once measured 307px. `h-full` so the
+        // hit area is the field's full height — a thumb aiming at a flag.
+        className="h-full w-[4.5rem] cursor-pointer appearance-none bg-transparent pl-3 pr-1 text-sm focus:outline-none"
         // TRANSPARENT BY INLINE STYLE, NOT BY A CLASS, and that is not a
-        // preference. `text-transparent` and the site's own `text-white` are
-        // both text-colour utilities in the same Tailwind layer, so which one
-        // wins is decided by their order in the generated stylesheet, not by
-        // their order in this attribute — and `text-white` won, which put the
-        // full "Country (optional)" back under the overlay and rendered as
-        // "🌐ountry". An inline style outranks every class, so the closed
-        // control cannot show its own text whatever a site passes in.
-        // Each <option> sets its own colour below, so the POPUP is unaffected.
-        // In `wide` mode there is no overlay, so the control shows its own
-        // text and inherits its colour like any other field.
-        style={wide ? undefined : { color: 'transparent' }}
+        // preference. `text-transparent` and a site's own `text-white` are
+        // both text-colour utilities in the same Tailwind layer, so the winner
+        // is decided by their order in the generated stylesheet — and the
+        // site's colour won, which put the full "Country (optional)" back
+        // under the overlay and rendered as "🌐ountry". An inline style
+        // outranks every class. Each <option> sets its own colour below, so
+        // the POPUP is unaffected.
+        style={{ color: 'transparent' }}
       >
         <option value="" style={{ color: '#111827', background: '#ffffff' }}>
           Country (optional)
@@ -177,20 +159,20 @@ export default function CountrySelect({
         ))}
       </select>
 
-      {/* What the visitor actually sees in the closed control. A globe while
-          nothing is chosen, so the control reads as a country picker rather
-          than as an empty box. Not drawn at all in `wide` mode, where the
-          select shows its own text. */}
-      {!wide && <span
+      {/* What the visitor actually sees. A globe while nothing is chosen, so
+          the control reads as a country picker rather than as an empty box.
+          It inherits the field's own text colour unless a site says otherwise,
+          which is what makes one component fit a dark site and a light one. */}
+      <span
         aria-hidden
-        className={`pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 pl-3 pr-2 text-sm ${labelClassName}`}
+        className={`pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 pl-3 pr-1 text-sm ${labelClassName}`}
       >
         <span>{value ? flagOf(value) : '🌐'}</span>
         <span className="font-medium">{value || ''}</span>
         <svg viewBox="0 0 20 20" className="h-3 w-3 opacity-60" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-      </span>}
+      </span>
     </span>
   )
 }

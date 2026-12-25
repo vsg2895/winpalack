@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { COPY } from '@/constants/copy'
 import { useToast } from '@/components/ToastProvider'
-import CountrySelect from '@/components/CountrySelect'
+import CountrySelect, { PICKER_PAD } from '@/components/CountrySelect'
 import { isValidEmail } from '@/lib/email'
 import { trackEvent } from '@/lib/ga'
 
@@ -227,26 +227,23 @@ export default function SubscribeModal() {
                   placeholder="Your name (optional)"
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
                 />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={COPY.newsletter.placeholder}
-                  aria-label={COPY.newsletter.emailLabel}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                />
-                {/* A full-width row, not the pill the header strip uses: this
-                    form is a column of full-width fields, and a 76px box in
-                    the middle of it would read as a stray control. Optional
-                    here too — the modal asks for a name it does not need
-                    either. */}
-                <CountrySelect
-                  value={country}
-                  onChange={setCountry}
-                  wide
-                  className="rounded-xl border border-slate-300 bg-white py-2.5 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
-                />
+                {/* The picker sits INSIDE the address field here too, the
+                    same as every site's header strip. It used to be a row of
+                    its own below it, which made this form the one place in the
+                    network where the control looked different. */}
+                <span className="relative flex w-full items-center">
+                  <CountrySelect value={country} onChange={setCountry} />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={COPY.newsletter.placeholder}
+                    aria-label={COPY.newsletter.emailLabel}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    style={{ paddingLeft: PICKER_PAD }}
+                  />
+                </span>
                 <button
                   type="submit"
                   disabled={status === 'loading'}
