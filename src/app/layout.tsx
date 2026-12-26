@@ -204,6 +204,40 @@ function ShieldMark() {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   /*
+   * ── Four reads, one wait ────────────────────────────────────────────────
+   *
+   * This layout needs the admin's wording, the social links, whether the site
+   * has a visible offer and the category menu. NONE of those four needs
+   * another's answer, and they used to be awaited one after the next — so
+   * every page of the site paid four API latencies in a row before React could
+   * render a single element. Started together they cost one.
+   *
+   * The BONUS MENU is deliberately NOT here, and this site is the only one in
+   * the network where that is true. Here the read is gated on `bonus_enabled`,
+   * which comes from `getSiteFeatures()` further down — so it is the one read
+   * that genuinely does depend on another's answer. Starting it here would
+   * turn a switched-off bonus area from zero requests into one on every single
+   * page render, for ever, to throw the answer away.
+   *
+   * Nothing else moved. Every statement below still awaits its own read, in
+   * the same place, with the same fallback, so a read that fails still fails
+   * exactly where it did before and still means exactly what it meant; only
+   * the waiting overlaps.
+   *
+   * The `allSettled` is what makes that safe rather than clever. It attaches a
+   * handler to all five the moment they start, so a rejection arriving while
+   * the others are still in flight is never reported as an unhandled one. It
+   * swallows nothing: a promise can carry many handlers, and the statements
+   * below are still the code that decides what a failure means.
+   */
+  const siteCopyRead = getSiteCopy()
+  const socialLinksRead = getSocialLinks()
+  const specialOffersRead = hasSpecialOffers()
+  const categoriesRead = getCategories()
+
+  void Promise.allSettled([siteCopyRead, socialLinksRead, specialOffersRead, categoriesRead])
+
+  /*
    * The admin's wording for the header, newsletter bar and footer.
    *
    * Only keys somebody overrode are present, so every read below is
@@ -211,10 +245,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
    * unreachable API, which returns the same `{}` — renders exactly as it
    * always did. See getSiteCopy(), which never throws.
    */
-  const siteCopy = await getSiteCopy()
+  const siteCopy = await siteCopyRead
   let socialLinks: SocialLink[] = []
   try {
-    socialLinks = (await getSocialLinks()).data
+    socialLinks = (await socialLinksRead).data
   } catch {
     socialLinks = []
   }
@@ -222,7 +256,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // "Special Offers" only earns its slot in the nav when this site actually has
   // a visible offer to show; with none, the link would lead to an empty page,
   // so both the header and the footer drop it.
-  const showSpecialOffers = await hasSpecialOffers()
+  const showSpecialOffers = await specialOffersRead
 
   // "Countries" is a per-site feature switch rather than a content check: the
   // page 404s when it is off, so linking to it would advertise a dead route.
@@ -266,7 +300,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
    * falls back to a plain link to /casinos, rather than a dropdown that opens
    * onto nothing.
    */
-  const casinoCategories = await getCategories()
+  const casinoCategories = await categoriesRead
     .then((res) => res.data)
     .catch(() => [])
 
