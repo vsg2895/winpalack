@@ -112,6 +112,14 @@ import { COUNTRIES, isKnownCountry } from '@shared/types/countries'
 /**
  * The left padding an email field needs so its text clears the picker.
  *
+ * It stays 4.5rem. What changed on 2026-12-26 is where the picker sits INSIDE
+ * that space: its own inset went from `pl-3` to `pl-2`. With a country chosen
+ * the overlay is flag + code + chevron, and measured on a running page that
+ * left FIVE pixels between the chevron and the placeholder — the two read as
+ * one run of text. Moving the picker 4px left opens that to ~9px without
+ * moving the placeholder, so no form's padding had to change and no site's
+ * field geometry moved.
+ *
  * Applied as an INLINE STYLE by every form, never as a class: a `pl-*` utility
  * and the site's own `px-*` are both padding utilities in one Tailwind layer,
  * so which wins is decided by their order in the generated stylesheet rather
@@ -303,7 +311,7 @@ export default function CountrySelect({
         // `<select>` lays out its longest option even when the text is
         // transparent, which is how this once measured 307px. `h-full` so the
         // hit area is the field's full height — a thumb aiming at a flag.
-        className="h-full w-[4.5rem] cursor-pointer appearance-none bg-transparent pl-3 pr-1 text-sm focus:outline-none"
+        className="h-full w-[4.5rem] cursor-pointer appearance-none bg-transparent pl-2 pr-1 text-sm focus:outline-none"
         // TRANSPARENT BY INLINE STYLE, NOT BY A CLASS, and that is not a
         // preference. `text-transparent` and a site's own `text-white` are
         // both text-colour utilities in the same Tailwind layer, so the winner
@@ -333,7 +341,7 @@ export default function CountrySelect({
           longer than a frame. */}
       <span
         aria-hidden
-        className={`pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 pl-3 pr-1 text-sm ${labelClassName}`}
+        className={`pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1 pl-2 pr-1 text-sm ${labelClassName}`}
         style={fieldInk ? { color: fieldInk } : undefined}
       >
         <span>{value ? flagOf(value) : '🌐'}</span>
