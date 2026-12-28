@@ -55,7 +55,7 @@ function Stars({ rating, className = '' }: { rating: number; className?: string 
     <span
       className={`inline-flex items-center gap-0.5 ${className}`}
       role="img"
-      aria-label={`${rating} out of 5`}
+      aria-label={`Rated ${rating} out of 5`}
     >
       {Array.from({ length: 5 }, (_, i) => (
         <span key={i} className={i < rating ? 'text-amber-400' : 'text-slate-200'} aria-hidden>

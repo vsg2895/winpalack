@@ -301,7 +301,14 @@ export default function CountrySelect({
       // sites give the field a background, which would otherwise paint over
       // a picker that is earlier in the DOM.
       className={`absolute inset-y-0 left-0 z-10 flex items-center ${className}`}
-      title="Country (optional)"
+      /*
+       * NO `title` HERE. It used to carry "Country (optional)" — the same
+       * string the <select> below already has as its `aria-label` and as its
+       * first <option>. A title on a wrapper is not an accessible name for the
+       * control inside it; it only added a second tooltip over the picker and
+       * a second copy of the phrase to anything reading the page as text,
+       * which is how this read as two country pickers where there is one.
+       */
     >
       <select
         value={value}

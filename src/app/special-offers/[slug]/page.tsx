@@ -423,7 +423,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
               ) : null}
 
               <p className="mt-5 flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-600">
-                <span className="text-amber-500" aria-label={`${offer.rating} out of 5`}>{'★'.repeat(offer.rating)}{'☆'.repeat(5 - offer.rating)}</span>
+                <span className="text-amber-500" aria-label={`Rated ${offer.rating} out of 5`}>{'★'.repeat(offer.rating)}{'☆'.repeat(5 - offer.rating)}</span>
                 {offer.rating.toFixed(1)}
                 {offer.casino && (
                   <>

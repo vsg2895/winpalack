@@ -57,7 +57,7 @@ export default async function CasinoReviews({
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   className="text-sm font-semibold text-emerald-700"
-                  aria-label={`${review.rating} out of 5`}
+                  aria-label={`Rated ${review.rating} out of 5`}
                 >
                   {'★'.repeat(review.rating)}
                   <span className="text-slate-300">{'★'.repeat(5 - review.rating)}</span>
