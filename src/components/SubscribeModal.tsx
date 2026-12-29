@@ -107,7 +107,27 @@ export default function SubscribeModal() {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, full_name: fullName, website, country_code: country }),
+        body: JSON.stringify({
+          email,
+          full_name: fullName,
+          website,
+          country_code: country,
+          /*
+           * WHICH PAGE this subscription came from.
+           *
+           * This form is mounted from `layout.tsx`, so it is on every page and
+           * knows nothing about which — the path is all it can say, and it is all
+           * the API asks for. The backend parses `/special-offers/{slug}` out of
+           * it, loads that offer and derives the free-spin data itself, so nothing
+           * here ever states what a visitor was promised.
+           *
+           * Read at SUBMIT time, not at render: reading `window` during render
+           * would differ between the server pass and the client one. This runs
+           * only after a click, where `window` always exists — the guard is for a
+           * non-browser caller, not for SSR.
+           */
+          source_path: typeof window === 'undefined' ? '' : window.location.pathname,
+        }),
       })
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as {

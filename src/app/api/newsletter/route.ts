@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
   // untouched picker posts '' and the upstream Form Request treats that as
   // "not stated" rather than refusing the signup.
   let countryCode: string
+  // The page the form was on. Optional at every step: a client that sends
+  // nothing subscribes exactly as before.
+  let sourcePath: string
   try {
     const body = await req.json()
     email = String(body.email ?? '')
@@ -40,6 +43,16 @@ export async function POST(req: NextRequest) {
     // whether 'de' and 'DE' are the same country and whether a code exists at
     // all, so normalising here would be a second opinion to keep in step.
     countryCode = String(body.country_code ?? '').trim()
+    /*
+     * WHICH PAGE the visitor subscribed from. Forwarded as stated — the API's
+     * App\Support\SignupSource is the one place that strips the origin, the
+     * query string and the fragment and decides what gets stored, so trimming
+     * or rewriting it here would be a second opinion to keep in step.
+     *
+     * Whitelisted like every other field: this handler drops anything it does
+     * not name.
+     */
+    sourcePath = String(body.source_path ?? '').trim()
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 })
   }
@@ -56,6 +69,7 @@ export async function POST(req: NextRequest) {
       ...(fullName ? { full_name: fullName } : {}),
       ...(website ? { website } : {}),
       ...(countryCode ? { country_code: countryCode } : {}),
+      ...(sourcePath ? { source_path: sourcePath } : {}),
       // Forwarded verbatim: App\Support\DeviceProfile is the one place
       // that trims, bounds and drops.
       ...(device && typeof device === 'object' ? { device } : {}),

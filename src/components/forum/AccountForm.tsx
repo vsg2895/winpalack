@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import GoogleSignInButton from '@/components/forum/GoogleSignInButton'
 import { notifyForumSessionChanged } from '@/lib/forumSessionClient'
 import { collectDeviceReport } from '@/lib/deviceReport'
+import { COUNTRIES } from '@shared/types/countries'
 
 /**
  * Sign in / create account.
@@ -95,6 +96,19 @@ export default function AccountForm({ next, initialMode = 'signin' }: { next?: s
           // resolves. Never blocks the submit: the collector returns undefined
           // on anything it cannot read, and `undefined` drops out of JSON.
           device: collectDeviceReport(),
+          /*
+           * The country the member CHOSE. Optional at every step: an untouched
+           * select posts '', the proxy drops an empty value and the server's
+           * Form Request treats a missing key as "not stated" rather than
+           * refusing the registration.
+           *
+           * Sent as `country_code`, the SAME name the subscribe form uses, so
+           * one validation rule and one normaliser serve both. The column it
+           * lands in is `declared_country_code`, because the row carries a
+           * second, OBSERVED country beside it — resolved from the address by
+           * the API and never submitted from here.
+           */
+          country_code: form.get('country_code') ?? '',
         }),
       })
 
@@ -168,6 +182,50 @@ export default function AccountForm({ next, initialMode = 'signin' }: { next?: s
           />
           {errorFor('email') && <p className="mt-1 text-xs text-red-600">{errorFor('email')}</p>}
         </div>
+
+        {mode === 'register' && (
+          /*
+           * COUNTRY — optional, and a plain labelled <select>, not the
+           * CountrySelect the subscribe form uses.
+           *
+           * That component is built to sit INSIDE an email field: absolutely
+           * positioned, its own text made transparent, a flag-and-code overlay
+           * painted on top. It exists because the subscribe pill has no room
+           * for a label. This form has a real <label> over every field, so the
+           * same arrangement here would be a disguise over a control that did
+           * not need one.
+           *
+           * Still a NATIVE select: 251 options need type-ahead, keyboard
+           * paging, a screen reader that announces the list and, on a phone,
+           * the OS wheel. The first option is disabled-and-selected because
+           * HTML has no placeholder on a select — the network convention.
+           *
+           * Not preselected from the visitor's address. The API resolves that
+           * country itself, server-side, and stores it in its own column; a
+           * pre-filled answer here would turn a measurement into a claim the
+           * member never made, which is the one distinction the two columns
+           * exist to keep.
+           */
+          <div>
+            <label htmlFor="country_code" className="mb-1 block text-xs font-semibold text-slate-700">
+              Country <span className="font-normal text-slate-400">(optional)</span>
+            </label>
+            <select id="country_code" name="country_code" defaultValue="" autoComplete="country" className={field}>
+              <option value="" disabled>
+                Select your country
+              </option>
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            {errorFor('country_code') && <p className="mt-1 text-xs text-red-600">{errorFor('country_code')}</p>}
+            {!errorFor('country_code') && (
+              <p className="mt-1 text-xs text-slate-400">Helps us send offers that are available where you are.</p>
+            )}
+          </div>
+        )}
 
         <div>
           <label htmlFor="password" className="mb-1 block text-xs font-semibold text-slate-700">Password</label>

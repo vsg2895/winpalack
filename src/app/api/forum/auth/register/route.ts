@@ -48,6 +48,22 @@ export async function POST(req: NextRequest) {
        * be a second definition to keep in step.
        */
       ...(body.device && typeof body.device === 'object' ? { device: body.device } : {}),
+      /*
+       * The country the member chose. Whitelisted like everything else here,
+       * for the same reason — this handler drops what it does not name, which
+       * is how `marketing_consent` was silently lost on its first attempt.
+       *
+       * Sent only when non-empty. An untouched select posts '', and omitting
+       * the key is what makes the server's `nullable` rule read it as "not
+       * stated"; forwarding the empty string would work too, but the key's
+       * absence is the honest shape and matches the subscribe proxy.
+       *
+       * Forwarded AS TYPED. App\Support\Countries is the one place that
+       * decides whether 'de' and 'DE' are the same country and whether a code
+       * exists at all, so normalising here would be a second opinion to keep in
+       * step.
+       */
+      ...(String(body.country_code ?? '').trim() ? { country_code: String(body.country_code).trim() } : {}),
     }
   } catch {
     return NextResponse.json({ message: 'Malformed request.' }, { status: 400 })
