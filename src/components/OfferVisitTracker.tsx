@@ -46,6 +46,7 @@ import { collectDeviceReport } from '@/lib/deviceReport'
 
 const PHASE_ONE = '/api/offer-visit'
 const PHASE_TWO = '/api/offer-visit/client-ips'
+const PHASE_THREE = '/api/offer-visit/claim-click'
 
 /** Each probe gets its own short budget; a slow one is simply dropped. */
 const PROBE_TIMEOUT_MS = 3000
@@ -103,6 +104,65 @@ export default function OfferVisitTracker({ specialOfferId }: Props) {
     let cancelled = false
     let done = false
 
+    /*
+     * Phase 3 needs the uuid phase 1 invented, and the click can happen long
+     * after this effect's body has finished — so it is held here rather than
+     * inside run().
+     */
+    let visitUuid: string | null = null
+
+    /*
+     * The Claim press, caught by DELEGATION on the document rather than by a
+     * handler on the button.
+     *
+     * The button is a server-rendered <a> on every site in this network, and
+     * several pages carry more than one (the sticky bar, the hero, each card
+     * under "More offers"). A listener here catches all of them without any
+     * page having to become a client component, which is what would have cost
+     * the page its place in the initial HTML.
+     *
+     * `a[rel~="sponsored"]` IS the affiliate link: the SEO rule makes every one
+     * of them carry it, and nothing else on the page does.
+     *
+     * sendBeacon, not fetch: the browser is navigating away, and a beacon is
+     * the one request the platform promises to finish anyway. It is also
+     * fire-and-forget by design — there is nothing to await and nothing this
+     * can do about a failure. `keepalive` is the fallback where it is missing.
+     *
+     * NOTHING IS PREVENTED. No preventDefault, no await, no return value: a
+     * tracker that can delay or swallow a click on the operator's link is
+     * worth less than no tracker.
+     */
+    function onClick(event: MouseEvent): void {
+      if (visitUuid === null) return
+
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (target.closest('a[rel~="sponsored"]') === null) return
+
+      const body = JSON.stringify({ visit_uuid: visitUuid })
+
+      try {
+        if (typeof navigator.sendBeacon === 'function') {
+          navigator.sendBeacon(PHASE_THREE, new Blob([body], { type: 'application/json' }))
+          return
+        }
+      } catch {
+        /* fall through to fetch */
+      }
+
+      try {
+        void fetch(PHASE_THREE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+        }).catch(() => undefined)
+      } catch {
+        /* never surfaces */
+      }
+    }
+
     function run(): void {
       // Once per mount, whatever happens afterwards.
       if (done || cancelled) return
@@ -124,7 +184,7 @@ export default function OfferVisitTracker({ specialOfferId }: Props) {
       // with a weaker id that could collide across visitors.
       if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return
 
-      const visitUuid = crypto.randomUUID()
+      visitUuid = crypto.randomUUID()
 
       post(PHASE_ONE, {
         visit_uuid: visitUuid,
@@ -167,8 +227,13 @@ export default function OfferVisitTracker({ specialOfferId }: Props) {
 
     run()
 
+    // Capture phase, so a handler that stops propagation on the link cannot
+    // hide the click from this.
+    document.addEventListener('click', onClick, true)
+
     return () => {
       cancelled = true
+      document.removeEventListener('click', onClick, true)
     }
   }, [specialOfferId])
 
