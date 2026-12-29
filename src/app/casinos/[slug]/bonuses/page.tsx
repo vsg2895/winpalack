@@ -165,6 +165,7 @@ export default async function CasinoBonusesPage({ params, searchParams }: Props)
                       href={`/go/${casino.slug}?offer=${offer.slug}`}
                       target="_blank"
                       rel="nofollow sponsored noopener"
+                      data-offer-id={offer.id}
                       className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
                     >
                       {COPY.specialOffers.claim}
