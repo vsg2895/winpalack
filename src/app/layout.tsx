@@ -10,6 +10,7 @@ import CookieConsent from '@/components/CookieConsent'
 import BonusMenu from '@/components/BonusMenu'
 import FooterBonusMenu from '@/components/FooterBonusMenu'
 import ScrollToTopOnNavigate from '@/components/ScrollToTopOnNavigate'
+import ClaimClickTracker from '@/components/ClaimClickTracker'
 import ConsentModeScript from '@/components/ConsentModeScript'
 import GaPageView from '@/components/GaPageView'
 import GaEvents from '@/components/GaEvents'
@@ -405,6 +406,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-full flex flex-col text-slate-900">
         {/* Opens every page at its top — see the component. */}
         <ScrollToTopOnNavigate />
+        {/* Records a Claim press on a CARD, on every page. Renders nothing and
+            prevents nothing; the offer page's own button is handled by
+            OfferVisitTracker, and the two own disjoint sets of links. */}
+        <ClaimClickTracker />
         {/* FIRST thing in the body, before anything that could load gtag.js.
             Consent Mode defaults: analytics denied until "Accept All" — see
             ConsentModeScript. */}

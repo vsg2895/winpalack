@@ -107,7 +107,7 @@ export default function SpecialOfferCard({ offer, compact = false }: { offer: Sp
               <a
                 href={offerClaimHref(offer) ?? undefined}
                 target="_blank"
-                rel="nofollow sponsored noopener"
+                rel="nofollow sponsored noopener" data-offer-id={offer.id}
                 className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-md shadow-emerald-500/30 transition-transform hover:scale-[1.03]"
               >
                 Claim

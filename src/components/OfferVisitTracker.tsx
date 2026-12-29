@@ -138,7 +138,21 @@ export default function OfferVisitTracker({ specialOfferId }: Props) {
 
       const target = event.target
       if (!(target instanceof Element)) return
-      if (target.closest('a[rel~="sponsored"]') === null) return
+
+      const link = target.closest('a[rel~="sponsored"]')
+      if (link === null) return
+
+      /*
+       * A LINK CARRYING `data-offer-id` BELONGS TO ClaimClickTracker, not to
+       * this file, and the two must never both count one press.
+       *
+       * It is also a correctness fix in its own right: the "More offers"
+       * cards at the bottom of this very page are such links, and a press on
+       * one of them used to be recorded against the offer being READ — one
+       * offer's conversion credited to another. They are now counted against
+       * the offer they actually name.
+       */
+      if (link.hasAttribute('data-offer-id')) return
 
       const body = JSON.stringify({ visit_uuid: visitUuid })
 
