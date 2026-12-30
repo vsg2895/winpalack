@@ -420,6 +420,12 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
                   </a>
                   <p className="mt-2.5 text-[13px] text-zinc-500">{microcopy}</p>
                 </>
+              ) : copy?.no_link_note ? (
+                /* An offer with NO affiliate link renders nothing here by
+                    default — the page simply has no button. The note appears only
+                    once an editor writes one, so wiring this field cannot put a
+                    sentence on a page that never had it. */
+                <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">{copy.no_link_note}</p>
               ) : null}
 
               <p className="mt-5 flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-600">
@@ -501,7 +507,7 @@ export default async function SpecialOfferDetailPage({ params }: Props) {
           {/* The affiliate disclosure CLOSES the page (moved here 2026-12-16).
               Same sentence, same link, still server-rendered into the indexed
               HTML. */}
-          <AffiliateNote className="mt-12" />
+          <AffiliateNote className="mt-12" note={copy?.footer_note} />
         </div>
       </main>
     </>
