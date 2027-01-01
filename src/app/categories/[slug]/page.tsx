@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getCategory, getCountries } from '@/lib/api'
+import { getCasinoFacets, getCategories, getCategory, getCountries } from '@/lib/api'
 import { buildItemListSchema, buildBreadcrumbSchema, buildWebPageSchema, breadcrumbIdFor, jsonLdScript, SHARE_IMAGES } from '@/lib/seo'
 import { COPY } from '@/constants/copy'
 import CasinoCard from '@/components/CasinoCard'
+import CasinoFilters, { LISTING_FACETS } from '@/components/CasinoFilters'
+import CategoryNav from '@/components/CategoryNav'
 import CountryNav from '@/components/CountryNav'
 import { countryNavContinents } from '@/lib/countryNav'
 import Pagination from '@/components/Pagination'
@@ -54,6 +56,23 @@ function appliedCountry(countries: Country[], raw: string | undefined): string |
   return raw && countries.some((c) => c.slug === raw) ? raw : undefined
 }
 
+/**
+ * The profile filters this request asked for — currency, game provider.
+ *
+ * Read off the query string and handed to the API, which bounds them; an
+ * unknown value matches nothing and the page shows its empty state with the
+ * controls still on it, which is the way back. Shared by generateMetadata and
+ * the page so the two can never describe different lists.
+ */
+function selectedFacets(sp: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {}
+  for (const key of LISTING_FACETS) {
+    const value = sp[key]?.trim()
+    if (value) out[key] = value
+  }
+  return out
+}
+
 /*
  * NO generateStaticParams, deliberately — this route renders on demand,
  * because it reads `searchParams` (?page / filters), which a static render may
@@ -74,8 +93,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // Country is the only filter this listing offers, so it is the only thing
   // that can make this a filtered view.
   const country = appliedCountry(filterCountries((await getCountries(slug))?.data ?? []), sp.country)
+  // The same filters the body applies, so `isEmpty` below describes the page
+  // actually served rather than the unfiltered category.
+  const facetFilters = selectedFacets(sp)
   try {
-    const { data } = await getCategory(slug, page, country)
+    const { data } = await getCategory(slug, page, country, undefined, facetFilters)
     // Distinct title per page so paginated views are never reported as duplicates.
     const heading = casinosHeading(data.category.name)
     const title = page > 1 ? `${heading} — Page ${page}` : heading
@@ -143,10 +165,29 @@ export default async function CategoryDetailPage({ params, searchParams }: Props
   const continents = (await getCountries(slug))?.data ?? []
   const countries = filterCountries(continents)
   const country = appliedCountry(countries, sp.country)
+  const facetFilters = selectedFacets(sp)
+
+  /*
+   * THE CATEGORY LIST, so this page can move to another category.
+   *
+   * It was missing, and that was the whole complaint: choosing a category on
+   * the home page or /casinos landed here, where the only control left was the
+   * country — so changing your mind meant going BACK to the page you came from.
+   * The chips are the same component and the same links /casinos renders, with
+   * this category marked current, so the two listings now offer the same
+   * navigation and a reader can move sideways from either one.
+   *
+   * Scoped to the country in force, exactly as on /casinos: the chips are
+   * nested inside the country filter, so a category holding nothing in the
+   * chosen country is not offered.
+   */
+  const categories = (await getCategories(country)).data
+  // Values counted over THIS category's casinos — see getCasinoFacets.
+  const facets = await getCasinoFacets(slug)
 
   let payload
   try {
-    payload = (await getCategory(slug, page, country)).data
+    payload = (await getCategory(slug, page, country, undefined, facetFilters)).data
   } catch {
     notFound()
   }
@@ -226,10 +267,30 @@ export default async function CategoryDetailPage({ params, searchParams }: Props
               Rendered only when some country actually has casinos: a filter
               whose every option returns the same list is noise. */}
           {countries.length > 0 && (
-            <div className="mt-4 mb-5 sm:mt-6 sm:mb-8">
+            <div className="mt-4 mb-4 sm:mt-6">
               <CountryNav continents={countryNavContinents(continents)} selected={country} basePath={`/categories/${slug}`} />
             </div>
           )}
+
+          {/* The category chips, with THIS category current — the control this
+              page was missing. Same component, same links as /casinos. */}
+          {categories.length > 0 && (
+            <div className="mb-4"><CategoryNav categories={categories} selected={slug} country={country} /></div>
+          )}
+
+          {/* Currency and game provider, narrowing this category. Renders
+              nothing until the operator profiles carry the data. */}
+          <CasinoFilters
+            className="mb-5 sm:mb-8"
+            facets={facets}
+            selected={facetFilters}
+            basePath={`/categories/${slug}`}
+            carry={{ country }}
+            triggerClassName="flex min-h-11 w-full items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-emerald-300"
+            panelClassName="absolute left-0 z-30 mt-2 max-h-80 w-full min-w-[14rem] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg"
+            itemClassName="text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+            activeItemClassName="bg-emerald-50 font-semibold text-emerald-700"
+          />
 
           {casinos.length === 0 ? (
             <p className="mt-6 text-zinc-500">{COPY.casinos.noResults}</p>
@@ -248,7 +309,15 @@ export default async function CategoryDetailPage({ params, searchParams }: Props
               page 2 continues the list page 1 showed rather than dropping back
               to every country. */}
           <Pagination
-            basePath={`/categories/${slug}${country ? `?country=${encodeURIComponent(country)}` : ''}`}
+            basePath={(() => {
+              const params = new URLSearchParams()
+              if (country) params.set('country', country)
+              // Page 2 of a FILTERED category must stay filtered, or the second
+              // page silently returns the reader to the whole category.
+              for (const [key, value] of Object.entries(facetFilters)) if (value) params.set(key, value)
+              const query = params.toString()
+              return query === '' ? `/categories/${slug}` : `/categories/${slug}?${query}`
+            })()}
             current={meta?.current_page ?? 1}
             last={meta?.last_page ?? 1}
           />

@@ -145,13 +145,39 @@ export const getCategory = (
   page = 1,
   country?: string,
   perPage?: number,
+  /**
+   * Profile filters — `currency`, `provider`, and any other facet key.
+   *
+   * They narrow the PAGINATED query server-side, which is the whole point: the
+   * first attempt at this filtered through /casinos, an unpaginated endpoint,
+   * so the whole matching set came back at once and the paginator had to be
+   * hidden. A filtered category is still a real category — page 1, 2, 3 of the
+   * casinos in it that match.
+   */
+  filters: Record<string, string | undefined> = {},
 ): Promise<ApiResponse<CategoryWithCasinos>> =>
   publicFetch(
     `/categories/${slug}?page=${page}` +
       `${country ? `&country=${encodeURIComponent(country)}` : ''}` +
-      `${perPage ? `&per_page=${perPage}` : ''}`,
+      `${perPage ? `&per_page=${perPage}` : ''}` +
+      facetQuery(filters),
     [`category:${slug}`],
   )
+
+/**
+ * Selected facets as a query-string tail, `&key=value` each, or ''.
+ *
+ * Sorted by key so one set of filters is always one string: the fetch cache is
+ * keyed by URL, and `?currency=EUR&provider=NetEnt` arriving in the other order
+ * would be a second entry for the same page.
+ */
+function facetQuery(filters: Record<string, string | undefined>): string {
+  return Object.entries(filters)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `&${key}=${encodeURIComponent(value)}`)
+    .join('')
+}
 
 /**
  * A fetch that tolerates a 404.
@@ -638,9 +664,21 @@ export const getNavigation = async (): Promise<SiteNavigation | null> => {
  * Returns [] on failure rather than throwing: a listing that loses its filters
  * is degraded, one that fails to render is broken.
  */
-export const getCasinoFacets = async (): Promise<Facet[]> => {
+export const getCasinoFacets = async (category?: string): Promise<Facet[]> => {
   try {
-    const res = await publicFetch<ApiResponse<Facet[]>>('/casinos/facets', ['casinos'])
+    /*
+     * `category` scopes the VALUES to one category, and makes the API drop the
+     * Category facet from the answer.
+     *
+     * Unscoped is right for the whole catalogue and wrong inside a category: it
+     * would offer a currency no casino on that page banks in, and the reader
+     * who picked it would get an empty list. The counts are the promise this
+     * control makes, so they have to be counted over the set it searches.
+     */
+    const res = await publicFetch<ApiResponse<Facet[]>>(
+      `/casinos/facets${category ? `?category=${encodeURIComponent(category)}` : ''}`,
+      ['casinos'],
+    )
     return res.data
   } catch {
     return []

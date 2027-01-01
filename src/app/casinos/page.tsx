@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getCategories, getCategory, getCountries } from '@/lib/api'
+import { getCasinoFacets, getCategories, getCategory, getCountries } from '@/lib/api'
 import { buildItemListSchema, buildWebPageSchema, jsonLdScript, SHARE_IMAGES } from '@/lib/seo'
 import { canonicalPath } from '@/lib/seo/canonical'
 import { COPY } from '@/constants/copy'
 import CasinoCard from '@/components/CasinoCard'
+import CasinoFilters, { LISTING_FACETS } from '@/components/CasinoFilters'
 import CategoryNav from '@/components/CategoryNav'
 import CountryNav from '@/components/CountryNav'
 import { countryNavContinents } from '@/lib/countryNav'
@@ -27,7 +28,12 @@ const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME ?? ''
 const CASINOS_PER_PAGE = 22
 
 
-type Props = { searchParams: Promise<{ category?: string; page?: string; country?: string }> }
+type Props = {
+  // `currency` and `provider` ride alongside the existing three. An index
+  // signature rather than named keys, so LISTING_FACETS stays the one place a
+  // facet is named and adding `licence` later needs no change here.
+  searchParams: Promise<{ category?: string; page?: string; country?: string } & Record<string, string | undefined>>
+}
 
 async function resolve(searchParams: Props['searchParams']) {
   const sp = await searchParams
@@ -50,7 +56,27 @@ async function resolve(searchParams: Props['searchParams']) {
   const requested =
     sp.category && categories.some((c) => c.slug === sp.category) ? sp.category : undefined
   const selected = requested ?? categories[0]?.slug
-  return { categories, requested, selected, page, continents, countries, country }
+
+  /*
+   * The profile filters in force — currency and game provider.
+   *
+   * Read straight off the query string and handed to the API, which bounds and
+   * validates them; an unknown value simply matches nothing, and the page then
+   * shows its empty state with the controls still on it, which is the way back.
+   * They are NOT part of the canonical (see canonicalPathFor) — a filtered view
+   * is a slice of this listing, not a page of its own.
+   */
+  const facetFilters: Record<string, string | undefined> = {}
+  for (const key of LISTING_FACETS) {
+    const value = sp[key]?.trim()
+    if (value) facetFilters[key] = value
+  }
+
+  // Scoped to the category being shown, so a currency with no casinos in it is
+  // never offered here — see getCasinoFacets.
+  const facets = await getCasinoFacets(selected)
+
+  return { categories, requested, selected, page, continents, countries, country, facetFilters, facets }
 }
 
 /**
@@ -105,7 +131,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function CasinosPage({ searchParams }: Props) {
-  const { categories, requested, selected, page, continents, countries, country } = await resolve(searchParams)
+  const { categories, requested, selected, page, continents, countries, country, facetFilters, facets } =
+    await resolve(searchParams)
 
   if (!selected) {
     return (
@@ -125,7 +152,9 @@ export default async function CasinosPage({ searchParams }: Props) {
     )
   }
 
-  const { category, casinos, meta } = (await getCategory(selected, page, country, CASINOS_PER_PAGE)).data
+  const { category, casinos, meta } = (
+    await getCategory(selected, page, country, CASINOS_PER_PAGE, facetFilters)
+  ).data
 
   /*
    * A PAGE NUMBER PAST THE END IS NOT A PAGE.
@@ -163,7 +192,16 @@ export default async function CasinosPage({ searchParams }: Props) {
    * fell back to rendering, so bare /casinos (and every page of it) is its own
    * canonical and no longer declares itself a copy of the first category.
    */
-  const basePath = `/casinos${country ? `?country=${encodeURIComponent(country)}` : ''}`
+  const basePath = (() => {
+    const params = new URLSearchParams()
+    if (country) params.set('country', country)
+    // Page 2 of a FILTERED list must be page 2 of that list. Without this the
+    // paginator dropped the filters and silently returned the reader to the
+    // unfiltered catalogue on the second page.
+    for (const [key, value] of Object.entries(facetFilters)) if (value) params.set(key, value)
+    const query = params.toString()
+    return query === '' ? '/casinos' : `/casinos?${query}`
+  })()
   const cats = categories as Category[]
 
   const listSchema = buildItemListSchema(
@@ -200,7 +238,28 @@ export default async function CasinosPage({ searchParams }: Props) {
               <CountryNav continents={countryNavContinents(continents)} selected={country} basePath="/casinos" />
             </div>
           )}
-          <div className="mb-5 sm:mb-8"><CategoryNav categories={cats} selected={selected} country={country} /></div>
+          <div className="mb-4"><CategoryNav categories={cats} selected={selected} country={country} /></div>
+
+          {/* Currency and game provider, from the operator profiles. UNDER the
+              category chips because they are the inner filter: the category
+              decides which catalogue is being read, these narrow it. Renders
+              nothing until some casino here carries the data — see the API's
+              facet rule — so it costs an untouched site nothing.
+
+              winpalack predates the theme tokens the component defaults to, so
+              it passes its own palette classes, exactly as it does to its nav
+              dropdowns. */}
+          <CasinoFilters
+            className="mb-5 sm:mb-8"
+            facets={facets}
+            selected={facetFilters}
+            basePath="/casinos"
+            carry={{ country }}
+            triggerClassName="flex min-h-11 w-full items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-emerald-300"
+            panelClassName="absolute left-0 z-30 mt-2 max-h-80 w-full min-w-[14rem] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg"
+            itemClassName="text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+            activeItemClassName="bg-emerald-50 font-semibold text-emerald-700"
+          />
 
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900">{category.name}</h2>
